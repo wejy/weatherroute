@@ -87,6 +87,7 @@ const fi = {
     pendingUpdate:
       "Suodattimia muutettu — päivitä haku nähdäksesi uudet kohteet.",
     chooseOrigin: "Valitse ensin lähtöpaikka.",
+    rateLimited: "Liian monta hakua. Odota minuutti ja yritä uudelleen.",
     placeNotFound: "Kohdetta ei löytynyt. Valitse ehdotuksista tai kirjoita uusi osoite.",
     distances: {
       near: "Lähialue · 30 km",

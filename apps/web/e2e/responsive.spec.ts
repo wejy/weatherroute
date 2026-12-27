@@ -41,6 +41,25 @@ test.describe("responsive chrome", () => {
     }
   });
 
+  test("place search explains a rate limit and recovers on the next edit", async ({ page }) => {
+    const message = page.getByRole("alert").filter({ hasText: /Too many searches|Liian monta hakua/ });
+    await page.route("**/api/search?**", route => route.fulfill({ status: 429, json: {} }));
+    await page.goto("/?origin=Helsinki&lat=60.17&lon=24.94");
+    const input = page.locator("#origin-location-input");
+    await input.fill("kempele");
+    await expect(message).toBeVisible();
+    const submitted = page.waitForResponse(/api\/search.*limit=1/);
+    await input.press("Enter");
+    await submitted;
+    await expect(message).toBeVisible();
+    await page.route("**/api/search?q=Ii&**", route => route.fulfill({
+      json: { results: [{ id: "ii", name: "Ii", placeName: "Ii, Finland", lat: 65.32, lon: 25.37 }] },
+    }));
+    await input.fill("Ii");
+    await expect(page.getByRole("option", { name: /Ii, Finland/ })).toBeVisible();
+    await expect(message).toBeHidden();
+  });
+
   test("home weather filters are interactive", async ({ page }) => {
     // Seed origin so coarse geo cannot race the chip; USE_MOCKS gate allows
     // active discover without SoftPaywall (no DB quota).
