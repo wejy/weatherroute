@@ -21,6 +21,7 @@ import {
   parseDateKey,
   toDateKey,
   listDateKeys,
+  maxForecastDateKey,
   resolveDateWindow,
   weekdayShort,
   type DateLocale,
@@ -58,23 +59,34 @@ function sunshineFromDay(day: DailyForecastDto): number {
 }
 
 export function pickDaysForWindow(
-  daily: DailyForecastDto[],
+  weather: WeatherDto,
   startDate: string,
   endDate: string,
 ): DailyForecastDto[] {
-  // Local forecast horizons can start or end one calendar day away.
-  // Shift only at the boundary, never fill internal gaps or wrap to day one.
+  const { daily, timezone, fetchedAt } = weather;
   const shift = (key: string, offset: number) => toDateKey(addDays(parseDateKey(key), offset));
+  // A missing temperature also trims the daily array. Only shift a real
+  // forecast boundary when the provider's local date explains the gap.
+  const fetched = new Date(fetchedAt);
+  const ahead = startDate === toDateKey(fetched) && daily[0]?.date === shift(startDate, 1);
+  const behind = endDate === maxForecastDateKey(fetched) && daily.at(-1)?.date === shift(endDate, -1);
   let offset = 0;
-  if (daily[0]?.date === shift(startDate, 1)) offset = 1;
-  else if (daily.at(-1)?.date === shift(endDate, -1)) offset = -1;
+  if (timezone && (ahead || behind)) {
+    const delta = ahead ? 1 : -1;
+    try {
+      const localDate = new Intl.DateTimeFormat("sv-SE", { timeZone: timezone }).format(fetched);
+      if (localDate === toDateKey(addDays(fetched, delta))) offset = delta;
+    } catch {
+      // Unrecognized provider timezone. Keep exact calendar matches only.
+    }
+  }
   const keys = new Set(listDateKeys(shift(startDate, offset), shift(endDate, offset)));
   return daily.filter((day) => keys.has(day.date));
 }
 
 /** Peak + average rain risk for a travel window (shared by destinations + routes). */
 export function windowRainRisk(
-  daily: DailyForecastDto[],
+  weather: WeatherDto,
   startDate: string,
   endDate: string,
 ): {
@@ -84,7 +96,7 @@ export function windowRainRisk(
   peakDay: DailyForecastDto | null;
   severeDay: DailyForecastDto | null;
 } {
-  const days = pickDaysForWindow(daily, startDate, endDate);
+  const days = pickDaysForWindow(weather, startDate, endDate);
   if (days.length === 0) {
     return {
       days,
@@ -126,7 +138,7 @@ export function summarizePeriod(
   },
 ): PeriodWeatherDto {
   const risk = windowRainRisk(
-    weather.daily,
+    weather,
     window.startDate,
     window.endDate,
   );
@@ -329,7 +341,7 @@ export async function discoverDestinations(
       const weather = candidateWeather[i];
       if (!weather) return [];
       // Compare only complete trips. A partial weekend can look artificially dry.
-      const days = pickDaysForWindow(weather.daily, dateWindow.startDate, dateWindow.endDate);
+      const days = pickDaysForWindow(weather, dateWindow.startDate, dateWindow.endDate);
       if (!days.length || days.length !== tripLength) return [];
       const catalog = catalogById.get(city.id);
       const forecast = summarizePeriod(weather, dateWindow);
@@ -478,7 +490,7 @@ export function buildSuitability(
   const badges: SuitabilityBadgeDto[] = [];
   const { current } = weather;
   const windowDays = window
-    ? pickDaysForWindow(weather.daily, window.startDate, window.endDate)
+    ? pickDaysForWindow(weather, window.startDate, window.endDate)
     : weather.daily;
   const daily = windowDays.length > 0 ? windowDays : weather.daily;
   const tr =

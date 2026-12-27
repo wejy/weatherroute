@@ -41,6 +41,8 @@ test("ranking and display use the same local day across a timezone boundary", as
   const weather = await mockWeatherProvider.getForecast({ lat: 60, lon: 24 });
   const today = weather.daily.shift()!;
   const tomorrow = weather.daily[0]!;
+  weather.timezone = "Pacific/Kiritimati";
+  weather.fetchedAt = new Date(today.date + "T23:30:00").toISOString();
   jest.mocked(fetchWeatherBatch).mockResolvedValueOnce([null, weather]);
   const result = await discoverDestinations({ ...query, datePreset: "custom",
     startDate: today.date, endDate: today.date, weatherGoal: "sun" });
@@ -55,4 +57,27 @@ test("incomplete dates do not masquerade as either a dry weekend or a provider o
   jest.mocked(fetchWeatherBatch).mockResolvedValueOnce([null, weather]);
   const result = await discoverDestinations({ ...query, datePreset: "custom", startDate, endDate });
   expect(result.destinations).toEqual([]);
+});
+
+test("a missing high or low today never promotes tomorrow's weather", async () => {
+  const weather = await mockWeatherProvider.getForecast({ lat: 60, lon: 24 });
+  weather.timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const date = weather.daily.shift()!.date;
+  jest.mocked(fetchWeatherBatch).mockResolvedValueOnce([null, weather]);
+  const result = await discoverDestinations({ ...query, datePreset: "custom",
+    startDate: date, endDate: date, weatherGoal: "sun" });
+  expect(result.destinations).toEqual([]);
+});
+
+test("the last day shifts back only when the destination is a day behind", async () => {
+  const weather = await mockWeatherProvider.getForecast({ lat: 60, lon: 24 });
+  const date = weather.daily.pop()!.date;
+  weather.fetchedAt = new Date(weather.daily[0]!.date + "T00:05:00").toISOString();
+  const search = { ...query, datePreset: "custom" as const, startDate: date, endDate: date };
+  jest.mocked(fetchWeatherBatch).mockResolvedValueOnce([null, weather]);
+  expect((await discoverDestinations(search)).destinations).toHaveLength(0);
+
+  weather.timezone = "Pacific/Pago_Pago";
+  jest.mocked(fetchWeatherBatch).mockResolvedValueOnce([null, weather]);
+  expect((await discoverDestinations(search)).destinations).toHaveLength(1);
 });
