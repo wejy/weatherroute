@@ -1,12 +1,31 @@
 "use client";
 
+import { formatRecommendation, type Recommendation } from "@solviax/i18n";
 import type { WeatherGoal } from "@/lib/types";
 import { useI18n } from "@/components/i18n/locale-provider";
 import { cn } from "@/lib/utils";
 
-export function RankingHint({ goal, className }: { goal: WeatherGoal; className?: string }) {
-  const { t } = useI18n();
+export function RankingHint({ goal, className, recommendation, origin }: {
+  goal: WeatherGoal;
+  className?: string;
+  recommendation?: Recommendation;
+  origin: string;
+}) {
+  const { t, locale } = useI18n();
+  const pick = recommendation && formatRecommendation(t, locale, recommendation, origin);
   const hint = t(`ranking.${goal}`);
+
+  if (pick) {
+    return (
+      <div className={cn("rounded-xl bg-secondary/10 px-4 py-3 text-sm", className)} role="note">
+        <p className="font-semibold text-secondary">{pick.title}</p>
+        <p className="mt-1 text-on-surface">{pick.facts}</p>
+        {pick.comparison && <p className="text-on-surface">{pick.comparison}</p>}
+        <p className="mt-1 text-xs text-on-surface-variant">{pick.detail}</p>
+        <p className="mt-2 text-on-surface-variant">{hint}</p>
+      </div>
+    );
+  }
 
   return (
     <div

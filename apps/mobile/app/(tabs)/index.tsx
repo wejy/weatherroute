@@ -1,3 +1,4 @@
+import { formatRecommendation } from "@solviax/i18n";
 import { useCallback, useEffect, useRef, useState, useMemo } from "react";
 import {
   ActivityIndicator,
@@ -361,6 +362,10 @@ export default function DiscoverScreen() {
     ...DISTANCE_PRESET_KEYS,
     "custom",
   ];
+
+  const pick = result?.recommendation &&
+    formatRecommendation(t, locale, result.recommendation, result.origin.name);
+  const rankingHint = result ? t(`ranking.${result.weatherGoal}`) : "";
 
   return (
     <ScrollView
@@ -795,13 +800,25 @@ export default function DiscoverScreen() {
             <Pressable
               style={styles.rankingHint}
               accessibilityRole="button"
-              accessibilityLabel={t(`ranking.${result.weatherGoal}`)}
+              accessibilityLabel={pick
+                ? [pick.title, pick.facts, pick.comparison, pick.detail, rankingHint].filter(Boolean).join(" ")
+                : rankingHint}
               onPress={() =>
-                Alert.alert(t(`search.goals.${result.weatherGoal}`), t(`ranking.${result.weatherGoal}`))
+                Alert.alert(t(`search.goals.${result.weatherGoal}`), rankingHint)
               }
             >
               <FontAwesome name="question-circle-o" size={16} color={colors.secondary} />
-              <Text style={styles.rankingHintText}>{t(`ranking.${result.weatherGoal}`)}</Text>
+              {pick ? (
+                <View style={{ flex: 1, gap: 4 }}>
+                  <Text style={{ color: colors.secondary, fontWeight: "700" }}>{pick.title}</Text>
+                  <Text style={styles.resultsMeta}>{pick.facts}</Text>
+                  {pick.comparison && <Text style={styles.resultsMeta}>{pick.comparison}</Text>}
+                  <Text style={styles.resultsMeta}>{pick.detail}</Text>
+                  <Text style={styles.resultsMeta}>{rankingHint}</Text>
+                </View>
+              ) : (
+                <Text style={styles.rankingHintText}>{rankingHint}</Text>
+              )}
             </Pressable>
 
             {(result.originCurrent || result.originForecast) && (

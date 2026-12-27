@@ -55,6 +55,10 @@ test.describe("responsive chrome", () => {
     await sun.click();
     await expect(page).toHaveURL(/weatherGoal=sun/);
     await expect(sun).toHaveAttribute("aria-pressed", "true");
+    const recommendation = page.getByRole("note").filter({ hasText: /Top destination|Ykköskohde/ });
+    await expect(recommendation).toContainText(/Helsinki · .*min (of sunshine|aurinkoa)/);
+    await expect(recommendation).toContainText(/Best day to visit|Paras vierailupäivä/);
+    await expect(recommendation).toContainText(/Demo forecast|Esimerkkiennuste/);
     await expect(page.getByText(/Most forecast sunshine hours|Eniten ennustettuja auringonpaistetunteja/)).toBeVisible();
     await expect(page.getByText(/h \d+ min (of sunshine|aurinkoa)/).first()).toBeVisible();
   });

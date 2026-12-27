@@ -152,6 +152,18 @@ const fi = {
     failed: "Paikannus epäonnistui. Kirjoita osoite tai kaupunki.",
     coarseHint: "Käytössä arvioitu alue — napauta kohdistinta GPS:ää varten.",
   },
+  pick: {
+    title: "Ykköskohde · {name}",
+    high: "Ylin lämpötila {value} °C",
+    rain: "{value} mm sadetta",
+    mild: "Päivän ylimmät lämpötilat poikkeavat 20 °C:sta keskimäärin {value} °C",
+    better: "Lähtöpaikka ({origin}) sopii säätavoitteeseesi paremmin.",
+    equal: "{origin} ja {name} sopivat säätavoitteeseesi yhtä hyvin.",
+    worse: "{name} sopii säätavoitteeseesi paremmin kuin {origin}.",
+    day: "Paras vierailupäivä {day}",
+    demo: "Esimerkkiennuste",
+    fetched: "Haettu {time} UTC",
+  },
   ranking: {
     best: "Aurinko, kuivuus, miellyttävä päivälämpötila ja heikko tuuli koko matkan aikana nostavat sijoitusta. Rajuilma laskee sitä.",
     sun: "Eniten ennustettuja auringonpaistetunteja matkan aikana.",

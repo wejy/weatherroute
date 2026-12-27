@@ -1,6 +1,6 @@
 import type { DailyForecastDto, WeatherGoal } from "@/lib/types";
-import { compareRanks, totalForPeriod, weatherRank } from "@/server/services/weather-ranking";
-import { createTranslator, en, fi, formatSunshine } from "@solviax/i18n";
+import { compareRanks, recommend, totalForPeriod, weatherRank } from "@/server/services/weather-ranking";
+import { createTranslator, en, fi, formatRecommendation, formatSunshine } from "@solviax/i18n";
 
 function day(overrides: Partial<DailyForecastDto> = {}): DailyForecastDto {
   return {
@@ -61,4 +61,34 @@ test("partial measurements cannot win by looking dry or sunny and ties remain eq
 test("sunshine duration rounds once and carries minutes in both languages", () => {
   expect(formatSunshine(createTranslator(fi), 8.75)).toBe("8 h 45 min aurinkoa");
   expect(formatSunshine(createTranslator(en), 8.999)).toBe("9 h 0 min of sunshine");
+});
+
+const fetched = { provider: "open-meteo", fetchedAt: "2026-07-03T11:00:00Z" } as const;
+
+test("the suggested day follows the selected goal and skips ties and single days", () => {
+  const saturday = day({ sunshineHours: 9, precipitationMm: 4, tempMaxC: 20 });
+  const sunday = day({ date: "2026-07-05", sunshineHours: 3, tempMaxC: 27 });
+  const pick = (goal: WeatherGoal) => recommend(goal, "Hanko", [saturday, sunday], fetched, []);
+  for (const goal of ["sun", "rain", "mild"] as const) expect(pick(goal)?.bestDay).toBe(saturday.date);
+  for (const goal of ["dry", "warm"] as const) expect(pick(goal)?.bestDay).toBe(sunday.date);
+  expect(recommend("sun", "Hanko", [saturday], fetched, [])?.bestDay).toBeUndefined();
+  expect(recommend("sun", "Hanko", [saturday, { ...saturday, date: sunday.date }], fetched, [])?.bestDay).toBeUndefined();
+});
+
+test("origin comparisons require matching dates and measurements, including real zeroes", () => {
+  const compare = (origin: DailyForecastDto[]) => recommend("dry", "Hanko", [day()], fetched, origin);
+  expect(compare([day()])?.originValue).toBe(0);
+  expect(compare([day({ date: "2026-07-05" })])?.originValue).toBeUndefined();
+  expect(compare([day({ precipitationMm: undefined })])?.originMatch).toBeUndefined();
+  expect(recommend("sun", "Hanko", [day({ sunshineHours: undefined })], fetched, [])).toBeUndefined();
+  expect(recommend("best", "Hanko", [day({ condition: "storm" })], fetched, [day()])?.originMatch).toBe("better");
+});
+
+test("the top pick uses the forecast fetch time and localized values", () => {
+  const pick = recommend("sun", "Hanko", [day()], fetched, [day({ sunshineHours: 4.5 })])!;
+  const finnish = formatRecommendation(createTranslator(fi), "fi", pick, "Espoo");
+  expect(finnish.comparison).toBe("Espoo · 4 h 30 min aurinkoa");
+  expect(finnish.detail).toContain("Open-Meteo");
+  expect(formatRecommendation(createTranslator(en), "en", pick, "Espoo").comparison)
+    .toBe("Espoo · 4 h 30 min of sunshine");
 });

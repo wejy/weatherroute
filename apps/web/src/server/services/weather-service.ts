@@ -44,7 +44,7 @@ import {
 import { getEffectiveSameCountryOnly } from "@/server/dal/user-prefs";
 import { resolveRadiusKm, clampDistanceForTier, formatDistanceKm } from "@/lib/distance";
 import { formatTravelDuration } from "@/lib/utils";
-import { compareRanks, totalForPeriod, weatherRank } from "./weather-ranking";
+import { compareRanks, totalForPeriod, weatherRank, recommend } from "./weather-ranking";
 
 function sunshineFromDay(day: DailyForecastDto): number {
   const clearBoost =
@@ -323,7 +323,7 @@ export async function discoverDestinations(
   const candidateWeather = weatherBatch.slice(1);
 
   const seenDestKeys = new Set<string>();
-  const destinations: DestinationDto[] = candidates
+  const ranked = candidates
     .flatMap((city, i) => {
       const weather = candidateWeather[i];
       if (!weather) return [];
@@ -375,10 +375,11 @@ export async function discoverDestinations(
         forecast,
       };
 
-      return [{ dest, rank: weatherRank(goal, days) }];
+      return [{ dest, rank: weatherRank(goal, days), days, weather }];
     })
     .sort((a, b) => compareRanks(a.rank, b.rank) || a.dest.distanceKm - b.dest.distanceKm)
-    .flatMap(({ dest }) => {
+    .flatMap((entry) => {
+      const { dest } = entry;
       const nameKey = dest.name
         .normalize("NFD")
         .replace(/\p{M}/gu, "")
@@ -391,10 +392,15 @@ export async function discoverDestinations(
       seenDestKeys.add(dest.id);
       seenDestKeys.add(nameKey);
       seenDestKeys.add(geoKey);
-      return [dest];
+      return [entry];
     })
     .slice(0, limits.display);
 
+  const destinations = ranked.map(({ dest }) => dest);
+  const top = ranked[0];
+  const originDays = originWeather
+    ? pickDaysForWindow(originWeather, dateWindow.startDate, dateWindow.endDate)
+    : [];
   const destinationsWithImages = await enrichDestinationImages(destinations, {
     locale,
     curatedById: catalogById,
@@ -445,6 +451,7 @@ export async function discoverDestinations(
     endDate: dateWindow.endDate,
     radiusKm,
     destinations: destinationsWithImages,
+    recommendation: top ? recommend(goal, top.dest.name, top.days, top.weather, originDays) : undefined,
     forecastUnavailable: candidates.length > 0 && destinations.length === 0,
     mapMarkers,
     originCurrent: originWeather

@@ -151,6 +151,18 @@ const en = {
     failed: "Couldn’t detect location. Type an address or city instead.",
     coarseHint: "Using an approximate region — tap the pinpoint for GPS.",
   },
+  pick: {
+    title: "Top destination · {name}",
+    high: "High of {value} °C",
+    rain: "{value} mm of precipitation",
+    mild: "Daily highs average {value} °C away from 20 °C",
+    better: "Your starting point ({origin}) scores higher for this goal.",
+    equal: "{origin} and {name} are tied for this goal.",
+    worse: "{name} scores higher than {origin} for this goal.",
+    day: "Best day to visit {day}",
+    demo: "Demo forecast",
+    fetched: "Fetched {time} UTC",
+  },
   ranking: {
     best: "Sunshine, dry weather, comfortable highs and light winds across your trip. Severe weather lowers the ranking.",
     sun: "Most forecast sunshine hours over your trip.",

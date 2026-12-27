@@ -1,4 +1,5 @@
-import type { DailyForecastDto, WeatherGoal } from "@/lib/types";
+import type { Recommendation } from "@solviax/i18n";
+import type { DailyForecastDto, WeatherDto, WeatherGoal } from "@/lib/types";
 
 export function totalForPeriod(
   days: DailyForecastDto[],
@@ -75,4 +76,51 @@ export function compareRanks(a: number[], b: number[]): number {
     if (a[i] !== b[i]) return a[i]! > b[i]! ? -1 : 1;
   }
   return 0;
+}
+
+/** Explain the winner using the same measurements and tie breakers as Discover. */
+export function recommend(
+  goal: WeatherGoal,
+  name: string,
+  days: DailyForecastDto[],
+  weather: Pick<WeatherDto, "provider" | "fetchedAt">,
+  originDays: DailyForecastDto[],
+): Recommendation | undefined {
+  if (!days.length || goal === "calm" || goal === "cloudy") return;
+  const measured = (period: DailyForecastDto[]) => {
+    if (goal === "sun") return totalForPeriod(period, "sunshineHours") != null;
+    if (goal === "dry" || goal === "rain") return totalForPeriod(period, "precipitationMm") != null;
+    return true;
+  };
+  if (!measured(days)) return;
+
+  const rank = weatherRank(goal, days);
+  const sameDates = days.length === originDays.length &&
+    days.every((day, i) => day.date === originDays[i]?.date);
+  let originMatch: Recommendation["originMatch"];
+  let originValue: number | undefined;
+  if (sameDates && measured(originDays)) {
+    const originRank = weatherRank(goal, originDays);
+    const difference = compareRanks(originRank, rank);
+    if (goal === "dry" || goal === "rain") originValue = totalForPeriod(originDays, "precipitationMm");
+    if (goal === "sun" || goal === "warm") originValue = originRank[0];
+    if (goal === "mild") originValue = -originRank[0]!;
+    originMatch = difference < 0 ? "better" : difference > 0 ? "worse" : "equal";
+  }
+
+  const sorted = days.map(day => ({ date: day.date, rank: weatherRank(goal, [day]) }))
+    .sort((a, b) => compareRanks(a.rank, b.rank));
+  const [first, second] = sorted;
+  const bestDay = first && second && compareRanks(first.rank, second.rank) < 0
+    ? first.date : undefined;
+
+  return {
+    name, goal, bestDay, originMatch, originValue,
+    provider: weather.provider,
+    fetchedAt: weather.fetchedAt,
+    high: Math.max(...days.map(day => day.tempMaxC)),
+    sunshineHours: totalForPeriod(days, "sunshineHours"),
+    precipitationMm: totalForPeriod(days, "precipitationMm"),
+    mildDeviation: goal === "mild" ? -rank[0]! : undefined,
+  };
 }
