@@ -1,5 +1,7 @@
 import "server-only";
 
+import { WeatherUnavailableError } from "@/lib/weather-errors";
+
 import { createModuleLogger } from "@/lib/logger";
 import {
   getMapboxRoutes,
@@ -381,6 +383,8 @@ export async function getRouteWeather(
     }
 
     const forecasts = await fetchWeatherBatch(weatherPlaces, locale);
+    // Missing samples would otherwise score as invented rain probabilities.
+    if (forecasts.includes(null)) throw new WeatherUnavailableError();
 
     const scored: Array<{
       route: MapboxRoute;
@@ -531,6 +535,7 @@ export async function getRouteWeather(
   }));
 
   const forecasts = await fetchWeatherBatch(weatherPlaces, locale);
+  if (forecasts.includes(null)) throw new WeatherUnavailableError();
 
   const samples: CorridorSample[] = points.map((p, i) => {
     const isStart = i === 0;

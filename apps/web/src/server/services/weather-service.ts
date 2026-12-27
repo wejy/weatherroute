@@ -1,5 +1,7 @@
 import "server-only";
 
+import { WeatherUnavailableError } from "@/lib/weather-errors";
+
 import type {
   DestinationDto,
   DiscoverResultDto,
@@ -369,6 +371,7 @@ export async function discoverDestinations(
   ];
 
   const weatherBatch = await fetchWeatherBatch(weatherInputs, locale);
+  if (!weatherBatch.some(Boolean)) throw new WeatherUnavailableError();
   const originWeather = weatherBatch[0] ?? null;
   const candidateWeather = weatherBatch.slice(1);
 

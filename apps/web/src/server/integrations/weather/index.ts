@@ -2,6 +2,7 @@ import "server-only";
 
 import { createModuleLogger } from "@/lib/logger";
 import { env } from "@/lib/env";
+import { WeatherUnavailableError } from "@/lib/weather-errors";
 import type { WeatherDto } from "@/lib/types";
 import { localizeDayLabels, type DateLocale } from "@/lib/dates";
 import {
@@ -16,19 +17,17 @@ import {
 } from "@/server/dal/weather-cache";
 import { mockWeatherProvider } from "./mock";
 import { openMeteoForecastBatch, openMeteoProvider } from "./openmeteo";
-import { yrProvider } from "./yr";
-import type { WeatherProvider } from "./types";
 
 const log = createModuleLogger("server.integrations.weather");
 const memoryCache = new Map<string, { expiresAt: number; value: WeatherDto }>();
 const CACHE_TTL_MS = 10 * 60 * 1000;
 
-function remember(result: WeatherDto, provider = "open-meteo") {
+function remember(result: WeatherDto) {
   memoryCache.set(weatherGridKey(result.place.lat, result.place.lon), {
     value: result,
     expiresAt: Date.now() + CACHE_TTL_MS,
   });
-  void writeWeatherCache(result, provider);
+  if (!env.useMockWeather) void writeWeatherCache(result, result.provider);
 }
 
 function forLocale(result: WeatherDto, locale: DateLocale = "en"): WeatherDto {
@@ -52,19 +51,6 @@ function forLocale(result: WeatherDto, locale: DateLocale = "en"): WeatherDto {
   };
 }
 
-async function withFallback(
-  primary: WeatherProvider,
-  fallback: WeatherProvider,
-  input: { lat: number; lon: number; name?: string },
-): Promise<WeatherDto> {
-  try {
-    return await primary.getForecast(input);
-  } catch (error) {
-    log.warn({ err: error }, `[weather] ${primary.name} failed, trying ${fallback.name}`);
-    return fallback.getForecast(input);
-  }
-}
-
 async function lookupCache(
   lat: number,
   lon: number,
@@ -83,8 +69,10 @@ async function lookupCache(
     }
   }
 
+  if (env.useMockWeather) return null;
   const fromDb = await readWeatherCache(lat, lon);
-  if (fromDb) {
+  // Older caches can contain simulated forecasts even under a live provider key.
+  if (fromDb?.provider === "open-meteo") {
     memoryCache.set(key, {
       value: fromDb,
       expiresAt: Date.now() + CACHE_TTL_MS,
@@ -105,21 +93,19 @@ export async function fetchWeather(input: {
   if (cached) return forLocale(cached, locale);
 
   let result: WeatherDto;
-  let provider = "open-meteo";
 
   if (env.useMockWeather) {
     result = await mockWeatherProvider.getForecast(input);
-    provider = "mock";
   } else {
     try {
-      result = await withFallback(openMeteoProvider, yrProvider, input);
+      result = await openMeteoProvider.getForecast(input);
     } catch (error) {
-      log.error({ err: error }, "[weather] all providers failed");
-      throw new Error("Weather unavailable");
+      log.warn({ err: error }, "[weather] forecast unavailable");
+      throw new WeatherUnavailableError();
     }
   }
 
-  remember(result, provider);
+  remember(result);
   return forLocale(result, locale);
 }
 
@@ -158,7 +144,7 @@ export async function fetchWeatherBatch(
       missing.map(async (m) => {
         try {
           const w = await mockWeatherProvider.getForecast(m);
-          remember(w, "mock");
+          remember(w);
           results[m.index] = forLocale(w, locale);
         } catch {
           results[m.index] = null;
@@ -184,26 +170,16 @@ export async function fetchWeatherBatch(
             name: m.name?.split(",")[0]?.trim() || w.place.name,
           },
         };
-        remember(aligned, "open-meteo");
+        remember(aligned);
         results[m.index] = forLocale(aligned, locale);
       } else {
         results[m.index] = null;
       }
     }
   } catch (error) {
-    log.warn({ err: error }, "[weather] batch failed, falling back per-place");
-    await Promise.all(
-      missing.map(async (m) => {
-        try {
-          const w = await withFallback(openMeteoProvider, yrProvider, m);
-          remember(w, "open-meteo");
-          results[m.index] = forLocale(w, locale);
-        } catch (err) {
-          log.warn({ err, lat: m.lat, lon: m.lon }, "[weather] place failed");
-          results[m.index] = null;
-        }
-      }),
-    );
+    // Avoid multiplying a provider outage into one request per destination.
+    // Already cached forecasts remain available in their original positions.
+    log.warn({ err: error, missing: missing.length }, "[weather] batch failed");
   }
 
   return results;

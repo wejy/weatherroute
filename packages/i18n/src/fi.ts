@@ -729,6 +729,7 @@ const fi = {
     genericBody:
       "Sivun latauksessa tapahtui odottamaton virhe. Voit yrittää uudelleen tai palata alkuun.",
     unavailableTitle: "Palvelu tilapäisesti poissa käytöstä",
+    forecastUnavailable: "Sääennustetta ei voitu ladata. Yritä hetken kuluttua uudelleen.",
     unavailableBody:
       "Solviax.app ei juuri nyt tavoita palvelimiaan. Häiriö on yleensä lyhyt — yritä hetken kuluttua uudelleen.",
     retry: "Yritä uudelleen",

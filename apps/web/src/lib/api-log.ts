@@ -3,6 +3,7 @@ import "server-only";
 import { NextRequest, NextResponse } from "next/server";
 import type { Logger } from "@solviax/logger";
 import { createModuleLogger } from "@/lib/logger";
+import { WeatherUnavailableError } from "@/lib/weather-errors";
 import { getClientIp } from "@/lib/client-ip";
 import {
   isDatabaseUnavailableError,
@@ -104,8 +105,10 @@ export async function withApiLog(
     return attachRequestId(res, requestId);
   } catch (err) {
     const ms = Date.now() - startedAt;
-    if (isDatabaseUnavailableError(err)) {
-      log.error({ err, ms, kind: "db_unavailable" }, "database unavailable");
+    const weatherUnavailable = err instanceof WeatherUnavailableError;
+    if (weatherUnavailable || isDatabaseUnavailableError(err)) {
+      const kind = weatherUnavailable ? "weather_unavailable" : "db_unavailable";
+      log.error({ err, ms, kind }, "service unavailable");
       return NextResponse.json(
         {
           error: SERVICE_UNAVAILABLE_CODE,

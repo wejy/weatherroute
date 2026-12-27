@@ -724,6 +724,7 @@ const en = {
     genericBody:
       "We hit an unexpected problem loading this page. You can try again or return home.",
     unavailableTitle: "Service temporarily unavailable",
+    forecastUnavailable: "We couldn’t load the forecast. Please try again in a moment.",
     unavailableBody:
       "Solviax.app can’t reach its servers right now. This is usually brief — please try again in a moment.",
     retry: "Try again",
