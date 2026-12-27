@@ -78,6 +78,15 @@ export function compareRanks(a: number[], b: number[]): number {
   return 0;
 }
 
+// Missing wind gets full points by default. Check the other extreme before
+// declaring a winner. At 45 km/h the wind contribution reaches zero.
+function lowestRank(goal: WeatherGoal, days: DailyForecastDto[], rank: number[]) {
+  if (goal !== "best" || days.every(day => day.windSpeedMaxKmh != null)) return rank;
+  return weatherRank(goal, days.map(day =>
+    day.windSpeedMaxKmh == null ? { ...day, windSpeedMaxKmh: 45 } : day
+  ));
+}
+
 /** Explain the winner using the same measurements and tie breakers as Discover. */
 export function recommend(
   goal: WeatherGoal,
@@ -101,11 +110,14 @@ export function recommend(
   let originValue: number | undefined;
   if (sameDates && measured(originDays)) {
     const originRank = weatherRank(goal, originDays);
-    const difference = compareRanks(originRank, rank);
+    const originBest = compareRanks(originRank, lowestRank(goal, days, rank));
+    const originWorst = compareRanks(lowestRank(goal, originDays, originRank), rank);
     if (goal === "dry" || goal === "rain") originValue = totalForPeriod(originDays, "precipitationMm");
     if (goal === "sun" || goal === "warm") originValue = originRank[0];
     if (goal === "mild") originValue = -originRank[0]!;
-    originMatch = difference < 0 ? "better" : difference > 0 ? "worse" : "equal";
+    if (originBest === originWorst) {
+      originMatch = originBest < 0 ? "better" : originBest > 0 ? "worse" : "equal";
+    }
   }
 
   const sorted = days.map(day => ({ day, rank: weatherRank(goal, [day]) }))
@@ -113,7 +125,8 @@ export function recommend(
   const [first, second] = sorted;
   const missingWindTie = goal === "mild" && first && second && first.rank[0] === second.rank[0] &&
     sorted.some(({ day, rank }) => rank[0] === first.rank[0] && day.windSpeedMaxKmh == null);
-  const bestDay = first && second && !missingWindTie && compareRanks(first.rank, second.rank) < 0
+  const bestDay = first && second && !missingWindTie &&
+    compareRanks(lowestRank(goal, [first.day], first.rank), second.rank) < 0
     ? first.day.date : undefined;
 
   return {

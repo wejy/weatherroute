@@ -84,6 +84,22 @@ test("mild needs measured wind only to break a temperature tie", () => {
   expect(pick(unknown, { ...windy, tempMaxC: 25 }).bestDay).toBe(unknown.date);
 });
 
+test("best skips a close call when missing wind could change the winner", () => {
+  const unknown = day({ windSpeedMaxKmh: undefined });
+  const windy = day({ date: "2026-07-05", windSpeedMaxKmh: 25 });
+  const origin = day({ windSpeedMaxKmh: 20 });
+  const pick = recommend("best", "Hanko", [unknown, windy], fetched, [origin, windy])!;
+  expect(pick.bestDay).toBeUndefined();
+  expect(pick.originMatch).toBeUndefined();
+  expect(recommend("best", "Hanko", [origin], fetched, [unknown])!.originMatch).toBeUndefined();
+  expect(recommend("best", "Hanko", [day()], fetched, [unknown])!.originMatch).toBeUndefined();
+
+  const storm = day({ condition: "storm", date: windy.date });
+  const clear = recommend("best", "Hanko", [unknown, storm], fetched, [day({ condition: "storm" }), storm])!;
+  expect(clear.bestDay).toBe(unknown.date);
+  expect(clear.originMatch).toBe("worse");
+});
+
 test("origin comparisons require matching dates and measurements, including real zeroes", () => {
   const compare = (origin: DailyForecastDto[]) => recommend("dry", "Hanko", [day()], fetched, origin);
   expect(compare([day()])?.originValue).toBe(0);
