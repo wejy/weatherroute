@@ -40,6 +40,8 @@ import { TravelModeSelector } from "@/components/travel/travel-mode-selector";
 import { scheduleScrollToDiscoverResults } from "@/lib/scroll-to-results";
 import { DiscoverPendingUpdate } from "@/components/discover/discover-pending-update";
 import { useI18n } from "@/components/i18n/locale-provider";
+import { LOCATION_PARAM_KEYS } from "@/lib/discover-query";
+import { readDiscover, rememberDiscover } from "@/lib/discover-session";
 import { cn } from "@/lib/utils";
 
 const GOAL_KEYS = ["best", "sun", "dry", "mild", "rain", "warm"] as const;
@@ -84,12 +86,31 @@ export function DiscoverSearch({
   /** Local filter edits that are not yet reflected in the URL / results. */
   const [filtersDirty, setFiltersDirty] = useState(false);
   const geoSynced = useRef(false);
-  const hasCoords =
-    defaults?.lat != null &&
-    defaults?.lon != null &&
-    !Number.isNaN(defaults.lat) &&
-    !Number.isNaN(defaults.lon);
-  const shouldAutoDetect = autoDetect ?? !hasCoords;
+  const { lat, lon } = defaults ?? {};
+  const hasCoords = lat != null && lon != null && Number.isFinite(lat) && Number.isFinite(lon);
+  const hasLocation = hasCoords || Boolean(defaults?.origin?.trim());
+  const [detect, setDetect] = useState(false);
+
+  useEffect(() => {
+    if (hasLocation) {
+      rememberDiscover(searchParams);
+      return;
+    }
+    // Let share redemption finish its own URL replacement first.
+    if (searchParams.get("share")) return;
+    const saved = readDiscover();
+    if (!saved) {
+      setDetect(true);
+      return;
+    }
+    const params = new URLSearchParams(searchParams);
+    for (const key of LOCATION_PARAM_KEYS) params.delete(key);
+    for (const [key, value] of saved) {
+      if (!params.has(key)) params.set(key, value);
+    }
+    router.replace(`${basePath}?${params}${window.location.hash}`, { scroll: false });
+  }, [basePath, hasLocation, router, searchParams]);
+
   const stack = variant === "stack";
   const distanceId = useId();
   const goalId = useId();
@@ -119,8 +140,8 @@ export function DiscoverSearch({
           id: "default",
           name: defaults?.origin?.split(",")[0]?.trim() || "Origin",
           placeName: defaults?.origin || "",
-          lat: defaults!.lat!,
-          lon: defaults!.lon!,
+          lat,
+          lon,
         }
       : null,
   );
@@ -161,22 +182,19 @@ export function DiscoverSearch({
 
   useEffect(() => {
     if (defaults?.origin) setOrigin(defaults.origin);
-    if (
-      defaults?.lat != null &&
-      defaults?.lon != null &&
-      !Number.isNaN(defaults.lat) &&
-      !Number.isNaN(defaults.lon)
-    ) {
+    if (hasCoords) {
       setPlace({
-        id: `url-${defaults.lat.toFixed(3)},${defaults.lon.toFixed(3)}`,
-        name: defaults.origin?.split(",")[0]?.trim() || "Origin",
-        placeName: defaults.origin || "",
-        lat: defaults.lat,
-        lon: defaults.lon,
+        id: `url-${lat.toFixed(3)},${lon.toFixed(3)}`,
+        name: defaults?.origin?.split(",")[0]?.trim() || "Origin",
+        placeName: defaults?.origin || "",
+        lat,
+        lon,
       });
       geoSynced.current = true;
+    } else {
+      setPlace(null);
     }
-  }, [defaults?.origin, defaults?.lat, defaults?.lon]);
+  }, [defaults?.origin, lat, lon, hasCoords]);
 
   useEffect(() => {
     if (defaults?.datePreset || defaults?.startDate || defaults?.endDate) {
@@ -326,6 +344,7 @@ export function DiscoverSearch({
     setError(null);
     if (next) {
       setOrigin(next.placeName);
+      rememberDiscover(buildParams(next));
       // Block a late auto-geo from overwriting a manual pick; Search commits URL.
       geoSynced.current = true;
       setFiltersDirty(true);
@@ -468,7 +487,7 @@ export function DiscoverSearch({
           onPlaceSelect={onPlaceSelect}
           onSearchError={setError}
           onGeolocated={onGeolocated}
-          autoDetect={shouldAutoDetect}
+          autoDetect={autoDetect ?? (detect && !hasLocation)}
           labelledBy={originLabelId}
           inputId="origin-location-input"
         />

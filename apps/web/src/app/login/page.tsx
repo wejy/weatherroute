@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { TopNav } from "@/components/layout/top-nav";
 import { LoginOtpForm } from "@/components/auth/login-otp-form";
+import { SignOutForm } from "@/components/auth/sign-out-form";
 import {
   loginDemoAction,
   logoutAction,
@@ -96,14 +97,14 @@ export default async function LoginPage({
               >
                 {t("login.goTrips")}
               </Link>
-              <form action={logoutAction}>
+              <SignOutForm action={logoutAction}>
                 <button
                   type="submit"
                   className="w-full rounded-lg border border-outline-variant py-3 font-semibold text-on-surface-variant"
                 >
                   {t("login.signOut")}
                 </button>
-              </form>
+              </SignOutForm>
             </div>
           ) : mode === "otp" ? (
             <LoginOtpForm

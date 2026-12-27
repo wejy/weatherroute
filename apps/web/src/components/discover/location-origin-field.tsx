@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import type { PlaceDto } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/components/i18n/locale-provider";
@@ -46,7 +46,7 @@ export function LocationOriginField({
   inputClassName?: string;
 }) {
   const { t } = useI18n();
-  const detectedOnce = useRef(false);
+  const coarseRequest = useRef<AbortController | null>(null);
   const [status, setStatus] = useState<LocStatus>("idle");
   const [coarseActive, setCoarseActive] = useState(false);
   const [proximity, setProximity] = useState<{
@@ -55,12 +55,13 @@ export function LocationOriginField({
   } | null>(null);
 
   /** IP / edge / timezone — no browser permission prompt. */
-  const detectCoarseRegion = useCallback(async () => {
+  const detectCoarseRegion = useEffectEvent(async (signal: AbortSignal) => {
     setStatus("coarse");
     try {
       const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
       const res = await fetch(
         `/api/geo/coarse?tz=${encodeURIComponent(tz || "")}`,
+        { signal },
       );
       if (!res.ok) throw new Error("coarse failed");
       const data = (await res.json()) as {
@@ -68,7 +69,8 @@ export function LocationOriginField({
         suggestedDistance?: "region" | "continent";
         region?: string;
       };
-      if (!data.place?.lat || !data.place?.lon) throw new Error("no place");
+      if (signal.aborted) return;
+      if (data.place?.lat == null || data.place?.lon == null) throw new Error("no place");
 
       // Parent owns commit via onGeolocated (sets origin + URL navigate).
       // Avoid onChange/onPlaceSelect here — they would mark filters dirty / geoSynced
@@ -87,10 +89,11 @@ export function LocationOriginField({
       setCoarseActive(true);
       setStatus("ready");
     } catch {
+      if (signal.aborted) return;
       setStatus("error");
       setCoarseActive(false);
     }
-  }, [onChange, onPlaceSelect, onGeolocated]);
+  });
 
   /** Precise GPS — only when the user asks. */
   const detectPreciseLocation = useCallback(async () => {
@@ -99,6 +102,7 @@ export function LocationOriginField({
       return;
     }
 
+    coarseRequest.current?.abort();
     setStatus("locating");
     setCoarseActive(false);
 
@@ -131,10 +135,12 @@ export function LocationOriginField({
   }, [onChange, onPlaceSelect, onGeolocated]);
 
   useEffect(() => {
-    if (!autoDetect || detectedOnce.current) return;
-    detectedOnce.current = true;
-    void detectCoarseRegion();
-  }, [autoDetect, detectCoarseRegion]);
+    if (!autoDetect) return;
+    const controller = new AbortController();
+    coarseRequest.current = controller;
+    void detectCoarseRegion(controller.signal);
+    return () => controller.abort();
+  }, [autoDetect]);
 
   const busy = status === "locating" || status === "coarse";
   const hint =
@@ -178,6 +184,8 @@ export function LocationOriginField({
             onSearchError={onSearchError}
             value={value}
             onChange={(next) => {
+              coarseRequest.current?.abort();
+              setStatus("idle");
               onChange(next);
               setCoarseActive(false);
             }}
