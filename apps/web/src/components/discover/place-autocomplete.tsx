@@ -35,6 +35,7 @@ export function PlaceAutocomplete({
   value,
   onChange,
   onPlaceSelect,
+  onSearchError,
   placeholder,
   ariaLabel,
   ariaLabelledBy,
@@ -45,6 +46,7 @@ export function PlaceAutocomplete({
 }: {
   value: string;
   onChange: (value: string) => void;
+  onSearchError?: (message: string) => void;
   onPlaceSelect: (place: PlaceDto | null) => void;
   placeholder?: string;
   ariaLabel?: string;
@@ -64,6 +66,7 @@ export function PlaceAutocomplete({
 
   const [open, setOpen] = useState(false);
   const [results, setResults] = useState<PlaceDto[]>([]);
+  const [rateLimited, setRateLimited] = useState(false);
   const [searching, setSearching] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const [mounted, setMounted] = useState(false);
@@ -98,8 +101,16 @@ export function PlaceAutocomplete({
         const res = await fetch(`/api/search?${params}`, {
           signal: controller.signal,
         });
+        if (controller.signal.aborted) return;
+        if (res.status === 429) {
+          setResults([]);
+          if (onSearchError) onSearchError(t("search.rateLimited"));
+          else setRateLimited(true);
+          return;
+        }
         if (!res.ok) throw new Error("search failed");
         const data = (await res.json()) as { results: PlaceDto[] };
+        if (controller.signal.aborted) return;
         setResults(data.results ?? []);
         setOpen(true);
         setActiveIndex(-1);
@@ -108,13 +119,16 @@ export function PlaceAutocomplete({
           setResults([]);
         }
       } finally {
-        setSearching(false);
+        if (!controller.signal.aborted) setSearching(false);
       }
     },
-    [locale, proximity],
+    [locale, proximity, onSearchError, t],
   );
 
   function scheduleSearch(q: string) {
+    abortRef.current?.abort();
+    setResults([]);
+    setRateLimited(false);
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => runSearch(q), 280);
   }
@@ -318,6 +332,10 @@ export function PlaceAutocomplete({
           </>
         )}
       </div>
+
+      {rateLimited && (
+        <p className="mt-1 text-xs text-error" role="alert">{t("search.rateLimited")}</p>
+      )}
 
       {/* Portal escapes overflow:auto parents (routes sidebar); keep in DOM for aria-controls. */}
       {mounted ? createPortal(listbox, document.body) : listbox}

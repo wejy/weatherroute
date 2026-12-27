@@ -86,6 +86,7 @@ const en = {
     pendingUpdate:
       "Filters changed — tap Update to refresh destinations.",
     chooseOrigin: "Choose a starting point first.",
+    rateLimited: "Too many searches. Wait a minute and try again.",
     placeNotFound: "Couldn’t find that place. Pick one from the suggestions.",
     distances: {
       near: "Local Area · 30 km (~19 mi)",

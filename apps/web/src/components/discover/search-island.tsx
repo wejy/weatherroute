@@ -334,7 +334,7 @@ export function DiscoverSearch({
     }
   }
 
-  async function resolvePlace(): Promise<PlaceDto | null> {
+  async function resolvePlace(): Promise<PlaceDto | "rateLimited" | null> {
     if (place) return place;
     const q = origin.trim();
     if (q.length < 2) return null;
@@ -342,6 +342,7 @@ export function DiscoverSearch({
     const res = await fetch(
       `/api/search?q=${encodeURIComponent(q)}&limit=1`,
     );
+    if (res.status === 429) return "rateLimited";
     if (!res.ok) return null;
     const data = (await res.json()) as { results: PlaceDto[] };
     return data.results[0] ?? null;
@@ -357,8 +358,8 @@ export function DiscoverSearch({
 
     startTransition(async () => {
       const resolved = await resolvePlace();
-      if (!resolved) {
-        setError(t("search.placeNotFound"));
+      if (!resolved || resolved === "rateLimited") {
+        setError(t(resolved === "rateLimited" ? "search.rateLimited" : "search.placeNotFound"));
         return;
       }
 
@@ -465,6 +466,7 @@ export function DiscoverSearch({
             setFiltersDirty(true);
           }}
           onPlaceSelect={onPlaceSelect}
+          onSearchError={setError}
           onGeolocated={onGeolocated}
           autoDetect={shouldAutoDetect}
           labelledBy={originLabelId}

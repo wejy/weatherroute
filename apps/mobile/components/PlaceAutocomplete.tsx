@@ -20,6 +20,7 @@ import type { PlaceDto } from "@/lib/types";
 type PlaceAutocompleteProps = {
   value: string;
   onChange: (value: string) => void;
+  onSearchError?: (message: string) => void;
   onPlaceSelect: (place: PlaceDto | null) => void;
   placeholder?: string;
   accessibilityLabel?: string;
@@ -40,6 +41,7 @@ export function PlaceAutocomplete({
   value,
   onChange,
   onPlaceSelect,
+  onSearchError,
   placeholder,
   accessibilityLabel,
   proximity,
@@ -61,6 +63,8 @@ export function PlaceAutocomplete({
   const [searchError, setSearchError] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
 
+  const proximityLat = proximity?.lat;
+  const proximityLon = proximity?.lon;
   const runSearch = useCallback(
     async (q: string) => {
       abortRef.current?.abort();
@@ -87,8 +91,8 @@ export function PlaceAutocomplete({
             limit: 8,
             mode: "precise",
             lang: locale === "fi" ? "fi" : "en",
-            proximityLat: proximity?.lat,
-            proximityLon: proximity?.lon,
+            proximityLat,
+            proximityLon,
           },
           { signal: controller.signal },
         );
@@ -107,8 +111,8 @@ export function PlaceAutocomplete({
           setSearchError(t("mobile.networkError"));
         } else if (err instanceof ApiError && err.isServiceUnavailable) {
           setSearchError(t("mobile.serviceUnavailable"));
-        } else if (err instanceof ApiError) {
-          setSearchError(t("mobile.errorGeneric"));
+        } else if (err instanceof ApiError && err.status === 429) {
+          (onSearchError ?? setSearchError)(t("search.rateLimited"));
         } else {
           setSearchError(t("mobile.errorGeneric"));
         }
@@ -118,7 +122,7 @@ export function PlaceAutocomplete({
         }
       }
     },
-    [locale, proximity, t],
+    [locale, proximityLat, proximityLon, onSearchError, t],
   );
 
   useEffect(() => {

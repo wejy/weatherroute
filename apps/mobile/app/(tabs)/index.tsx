@@ -84,6 +84,7 @@ export default function DiscoverScreen() {
   const [showingCached, setShowingCached] = useState(false);
   const latestSearch = useRef(0);
   const [loading, setLoading] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [paywalled, setPaywalled] = useState(false);
   const [quota, setQuota] = useState<PublicQuota | null>(null);
@@ -321,6 +322,7 @@ export default function DiscoverScreen() {
   }, [apiReady, locateCoarse]);
 
   function selectPlace(place: PlaceDto) {
+    setSearchError(null);
     setCoarseHint(false);
     setSelectedPlace(place);
     setOriginQuery(place.placeName);
@@ -328,6 +330,7 @@ export default function DiscoverScreen() {
   }
 
   function onSearch() {
+    setSearchError(null);
     if (selectedPlace) {
       void runDiscover(selectedPlace, goal);
       return;
@@ -343,14 +346,15 @@ export default function DiscoverScreen() {
           });
           const first = data.results?.[0];
           if (!first) {
-            setError(t("search.placeNotFound"));
+            setSearchError(t("search.placeNotFound"));
             return;
           }
           setSelectedPlace(first);
           setOriginQuery(first.placeName);
           void runDiscover(first, goal);
-        } catch {
-          setError(t("search.placeNotFound"));
+        } catch (err) {
+          setSearchError(t(err instanceof ApiError && err.status === 429
+            ? "search.rateLimited" : "search.placeNotFound"));
         }
       })();
       return;
@@ -414,7 +418,9 @@ export default function DiscoverScreen() {
         <Text style={styles.label}>{t("search.whereFrom")}</Text>
         <PlaceAutocomplete
           value={originQuery}
+          onSearchError={setSearchError}
           onChange={(v) => {
+            setSearchError(null);
             setOriginQuery(v);
             setCoarseHint(false);
             setFiltersDirty(true);
@@ -462,6 +468,9 @@ export default function DiscoverScreen() {
             </Pressable>
           }
         />
+        {searchError && (
+          <Text style={styles.error} accessibilityRole="alert">{searchError}</Text>
+        )}
 
         <Text style={styles.label}>{t("search.whenGoing")}</Text>
         <Text style={styles.dateRangeHint}>{dateWindow.rangeLabel}</Text>

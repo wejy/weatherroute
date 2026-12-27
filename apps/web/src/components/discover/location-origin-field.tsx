@@ -24,6 +24,7 @@ export function LocationOriginField({
   value,
   onChange,
   onPlaceSelect,
+  onSearchError,
   onGeolocated,
   autoDetect = true,
   labelledBy,
@@ -33,6 +34,7 @@ export function LocationOriginField({
 }: {
   value: string;
   onChange: (value: string) => void;
+  onSearchError?: (message: string) => void;
   onPlaceSelect: (place: PlaceDto | null) => void;
   /** Fired when coarse region or precise GPS succeeds. */
   onGeolocated?: (place: PlaceDto, meta: GeoDetectMeta) => void;
@@ -173,6 +175,7 @@ export function LocationOriginField({
         <div className="min-w-0 flex-1">
           <PlaceAutocomplete
             id={inputId}
+            onSearchError={onSearchError}
             value={value}
             onChange={(next) => {
               onChange(next);
