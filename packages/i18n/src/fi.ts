@@ -72,6 +72,7 @@ const fi = {
     rain: "sade {pct} %",
     detecting:
       "Paikannetaan sijaintia kartan keskittämiseksi… Salli sijainti tai kirjoita osoite/kaupunki ja hae.",
+    noForecastCoverage: "Sääennuste ei kata kaikkia valittuja päiviä. Kokeile muita päivämääriä.",
     noDestinations:
       "Ei kohteita tällä haulla. Kokeile laajempaa etäisyyttä.",
   },
@@ -117,7 +118,7 @@ const fi = {
       dry: "Vähiten sadetta",
       mild: "Leppoisa lämpö",
       rain: "Eniten sadetta",
-      warm: "Lämmin",
+      warm: "Lämpimin",
     },
   },
   filters: {
@@ -126,7 +127,7 @@ const fi = {
     dry: "Vähiten sadetta",
     mild: "Leppoisa lämpö",
     rain: "Eniten sadetta",
-    warm: "Lämmin",
+    warm: "Lämpimin",
     map: "Kartta",
   },
   dates: {
@@ -151,7 +152,18 @@ const fi = {
     failed: "Paikannus epäonnistui. Kirjoita osoite tai kaupunki.",
     coarseHint: "Käytössä arvioitu alue — napauta kohdistinta GPS:ää varten.",
   },
+  ranking: {
+    best: "Aurinko, kuivuus, miellyttävä päivälämpötila ja heikko tuuli koko matkan aikana nostavat sijoitusta. Rajuilma laskee sitä.",
+    sun: "Eniten ennustettuja auringonpaistetunteja matkan aikana.",
+    dry: "Pienin sademäärä koko matkan aikana. Tasatilanteessa vähiten sadetunteja.",
+    mild: "Päivän ylimmät lämpötilat lähimpänä 20 °C:ta. Tasatilanteessa heikompi tuuli.",
+    rain: "Suurin sademäärä koko matkan aikana. Tasatilanteessa eniten sadetunteja.",
+    warm: "Matkan korkein lämpötila. Tasatilanteessa ratkaisee päivien ylimpien lämpötilojen keskiarvo.",
+    calm: "Pieni sateen todennäköisyys ja pilvinen taivas.",
+    cloudy: "Eniten pilvisiä tai puolipilvisiä päiviä.",
+  },
   card: {
+    sunshine: "{hours} h {minutes} min aurinkoa",
     now: "Nyt",
     forecast: "Ennuste",
     rain: "sade {pct} %",
@@ -207,8 +219,6 @@ const fi = {
     rainAmount: "Sademäärä: {mm} mm",
     generateRoute: "Luo reitti",
     rankedName: "{rank}. {name}",
-    rankingHint:
-      "Tässä parhaat ehdotuksemme sinulle säätavoitteen mukaan järjestettynä",
     filterWeather: "Räätälöi tuloksesi sään mukaan",
     hideFilters: "Piilota suodattimet",
     detecting: "Paikannetaan…",

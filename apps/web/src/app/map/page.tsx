@@ -1,4 +1,4 @@
-import { withForecastQuota } from "@/server/dal/forecast-quota";
+import { chargeableDiscover, withForecastQuota } from "@/server/dal/forecast-quota";
 import Link from "next/link";
 import { Suspense } from "react";
 import { discoverDestinations } from "@/server/services/weather-service";
@@ -66,7 +66,7 @@ export default async function MapPage({
       },
     },
     () => discoverDestinations(parsed, locale),
-    (data) => data.origin.id !== "pending",
+    chargeableDiscover,
   );
   const { tier } = await resolveDiscoverLimits();
 
@@ -127,7 +127,7 @@ export default async function MapPage({
     >
       <SideNav active="/map">
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-          <MapNearbyHeading />
+          <MapNearbyHeading goal={result.weatherGoal} />
           <Suspense fallback={null}>
             <ShareTokenRedeemer />
           </Suspense>
@@ -149,6 +149,7 @@ export default async function MapPage({
             </div>
           ) : (
             <div className="min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
+              {result.forecastUnavailable && <p>{t("home.noForecastCoverage")}</p>}
               {!hasOrigin && (
                 <p className="rounded-xl border border-outline-variant/30 bg-surface-container-low p-3 text-sm text-on-surface-variant">
                   {t("map.detecting")}
@@ -255,7 +256,7 @@ export default async function MapPage({
           </div>
         ) : null}
 
-        {hasOrigin && !gate.paywalled ? (
+        {hasOrigin && !result.forecastUnavailable && !gate.paywalled ? (
           <div className="pointer-events-none absolute inset-x-0 bottom-[calc(var(--bottom-nav-offset)+var(--map-route-cta-gap))] z-20 px-3 lg:hidden">
             <Link
               href={routeHref}
@@ -269,11 +270,11 @@ export default async function MapPage({
           </div>
         ) : null}
 
-        {!hasOrigin && !gate.paywalled ? (
+        {(!hasOrigin || result.forecastUnavailable) && !gate.paywalled ? (
           <div className="pointer-events-none absolute inset-x-0 bottom-[calc(var(--bottom-nav-offset)+var(--map-route-cta-gap)+0.75rem)] z-20 px-4 lg:hidden">
             <p className="pointer-events-auto rounded-xl border border-outline-variant/30 bg-surface/95 px-4 py-3 text-center text-sm text-on-surface-variant shadow-md backdrop-blur-xl">
-              {t("map.detecting")}
-              <span className="mt-1 block text-xs">{t("map.waitingPlaces")}</span>
+              {result.forecastUnavailable ? t("home.noForecastCoverage") : t("map.detecting")}
+              {!hasOrigin && <span className="mt-1 block text-xs">{t("map.waitingPlaces")}</span>}
             </p>
           </div>
         ) : null}

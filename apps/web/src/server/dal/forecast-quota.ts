@@ -1,3 +1,4 @@
+import type { DiscoverResultDto } from "@/lib/types";
 import type { PublicQuotaStatus } from "./quota";
 
 type Access = { paywalled: boolean; quota: PublicQuotaStatus | null };
@@ -19,4 +20,8 @@ export async function withForecastQuota<T>(
     ? await check(options)
     : access;
   return { gate, result: gate.paywalled ? null : result };
+}
+
+export function chargeableDiscover(result: DiscoverResultDto): boolean {
+  return result.origin.id !== "pending" && !result.forecastUnavailable;
 }

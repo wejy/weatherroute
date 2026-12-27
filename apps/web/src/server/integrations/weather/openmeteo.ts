@@ -46,6 +46,9 @@ interface OpenMeteoResponse {
     temperature_2m_max: number[];
     temperature_2m_min: number[];
     precipitation_probability_max: number[];
+    sunshine_duration?: number[];
+    precipitation_hours?: number[];
+    wind_speed_10m_max?: number[];
     precipitation_sum?: number[];
     cloud_cover_mean?: number[];
     uv_index_max?: number[];
@@ -91,16 +94,24 @@ function toWeatherDto(
   const uv = data.daily.uv_index_max?.[0] ?? 3;
   const hourly = mapHourly(data);
 
-  const daily: DailyForecastDto[] = data.daily.time.map((date, i) => {
+  const daily: DailyForecastDto[] = data.daily.time.flatMap((date, i) => {
+    const tempMaxC = data.daily!.temperature_2m_max[i];
+    const tempMinC = data.daily!.temperature_2m_min[i];
+    // Missing highs must not become a winning 0°C on a freezing day.
+    if (tempMaxC == null || tempMinC == null) return [];
     const { condition, label } = conditionFromCode(
       data.daily!.weather_code[i] ?? 3,
     );
+    const seconds = data.daily!.sunshine_duration?.[i];
     return {
+      sunshineHours: seconds == null ? undefined : seconds / 3600,
+      precipitationHours: data.daily!.precipitation_hours?.[i] ?? undefined,
+      windSpeedMaxKmh: data.daily!.wind_speed_10m_max?.[i] ?? undefined,
       date,
       // EN placeholder; localizeDayLabels(locale) applied before UI.
       dayLabel: weekdayShort(date, "en"),
-      tempMaxC: data.daily!.temperature_2m_max[i] ?? 0,
-      tempMinC: data.daily!.temperature_2m_min[i] ?? 0,
+      tempMaxC,
+      tempMinC,
       precipitationProbability:
         data.daily!.precipitation_probability_max[i] ?? 0,
       precipitationMm:
@@ -164,7 +175,7 @@ function forecastParams(
     hourly:
       "temperature_2m,precipitation_probability,precipitation,weather_code,cloud_cover",
     daily:
-      "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,uv_index_max,cloud_cover_mean",
+      "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,uv_index_max,cloud_cover_mean,sunshine_duration,precipitation_hours,wind_speed_10m_max",
     timezone: "auto",
     forecast_days: "16",
     forecast_hours: "168",

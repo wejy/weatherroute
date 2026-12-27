@@ -1,0 +1,64 @@
+import type { DailyForecastDto, WeatherGoal } from "@/lib/types";
+import { compareRanks, totalForPeriod, weatherRank } from "@/server/services/weather-ranking";
+import { createTranslator, en, fi, formatSunshine } from "@solviax/i18n";
+
+function day(overrides: Partial<DailyForecastDto> = {}): DailyForecastDto {
+  return {
+    date: "2026-07-04", dayLabel: "Sat", tempMaxC: 22, tempMinC: 14,
+    precipitationProbability: 10, precipitationMm: 0, precipitationHours: 0,
+    sunshineHours: 8, windSpeedMaxKmh: 12, cloudCover: 20,
+    condition: "sunny", conditionLabel: "Sunny", ...overrides,
+  };
+}
+
+function wins(goal: WeatherGoal, a: DailyForecastDto[], b: DailyForecastDto[]) {
+  expect(compareRanks(weatherRank(goal, a), weatherRank(goal, b))).toBeLessThan(0);
+}
+
+test("warmest prioritizes the highest high even on cloudy or freezing days", () => {
+  wins("warm", [day({ tempMaxC: 30, sunshineHours: 1 })], [day()]);
+  wins("warm", [day({ tempMaxC: -2 })], [day({ tempMaxC: -10 })]);
+  wins("warm", [day(), day()], [day(), day({ tempMaxC: 9 })]);
+});
+
+test("sun counts hours across the trip even with a passing shower", () => {
+  wins("sun", [day({ precipitationProbability: 90 }), day()],
+    [day({ sunshineHours: 10 }), day({ sunshineHours: 4 })]);
+});
+
+test("amount beats probability, then wet hours break ties", () => {
+  const drizzle = day({ precipitationMm: 0.3, precipitationProbability: 90 });
+  const downpour = day({ precipitationMm: 25, precipitationProbability: 60 });
+  wins("dry", [drizzle], [downpour]);
+  wins("rain", [downpour], [drizzle]);
+  const longer = { ...drizzle, precipitationHours: 5 };
+  wins("rain", [longer], [drizzle]);
+  wins("dry", [drizzle], [longer]);
+});
+
+test("mild rewards staying close to 20 every day", () => {
+  wins("mild", [day(), day()], [day({ tempMaxC: 20 }), day({ tempMaxC: 5 })]);
+  wins("mild", [day()], [day({ windSpeedMaxKmh: 30 })]);
+});
+
+test("best favors a comfortable, steady weekend and penalizes extremes", () => {
+  wins("best", [day(), day()], [day({ tempMaxC: 27 }), day({ tempMaxC: 8, precipitationMm: 15 })]);
+  for (const worse of [day({ tempMaxC: 38 }), day({ windSpeedMaxKmh: 60 }),
+    day({ condition: "storm" }), day({ condition: "freezing_rain" }), day({ condition: "hail" })]) {
+    wins("best", [day()], [worse]);
+  }
+});
+
+test("partial measurements cannot win by looking dry or sunny and ties remain equal", () => {
+  const missing = day({ precipitationMm: undefined, sunshineHours: undefined });
+  expect(totalForPeriod([day(), missing], "precipitationMm")).toBeUndefined();
+  for (const goal of ["dry", "rain", "sun"] as const) {
+    wins(goal, [day(), day()], [day(), missing]);
+    expect(compareRanks(weatherRank(goal, [missing]), weatherRank(goal, [missing]))).toBe(0);
+  }
+});
+
+test("sunshine duration rounds once and carries minutes in both languages", () => {
+  expect(formatSunshine(createTranslator(fi), 8.75)).toBe("8 h 45 min aurinkoa");
+  expect(formatSunshine(createTranslator(en), 8.999)).toBe("9 h 0 min of sunshine");
+});

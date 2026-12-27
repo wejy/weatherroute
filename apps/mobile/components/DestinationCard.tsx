@@ -1,3 +1,4 @@
+import { formatSunshine } from "@solviax/i18n";
 import { useMemo } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Image } from "expo-image";
@@ -82,6 +83,8 @@ export function DestinationCard({
             <Text style={styles.meta}>
               {translateCondition(forecast.condition)} ·{" "}
               {t("card.rain", { pct: forecast.rainProbability })}
+              {forecast.precipitationMm != null && ` · ${forecast.precipitationMm.toLocaleString(locale)} mm`}
+              {forecast.sunshineHours != null && ` · ${formatSunshine(t, forecast.sunshineHours)}`}
               {destination.distanceKm > 0
                 ? ` · ${formatDistanceKm(destination.distanceKm, locale)}`
                 : ""}

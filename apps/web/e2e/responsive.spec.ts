@@ -55,6 +55,8 @@ test.describe("responsive chrome", () => {
     await sun.click();
     await expect(page).toHaveURL(/weatherGoal=sun/);
     await expect(sun).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByText(/Most forecast sunshine hours|Eniten ennustettuja auringonpaistetunteja/)).toBeVisible();
+    await expect(page.getByText(/h \d+ min (of sunshine|aurinkoa)/).first()).toBeVisible();
   });
   test("map page layout adapts", async ({ page }) => {
     await page.goto("/map");

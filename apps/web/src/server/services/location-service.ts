@@ -560,7 +560,7 @@ export async function getRouteWeather(
     samples.find((s) => s.role === "destination") ?? samples[samples.length - 1];
   const destWindowRisk = destinationSample?.weather
     ? windowRainRisk(
-        destinationSample.weather.daily,
+        destinationSample.weather,
         dateWindow.startDate,
         dateWindow.endDate,
       )

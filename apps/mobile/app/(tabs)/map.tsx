@@ -50,7 +50,7 @@ export default function MapNearbyScreen() {
   const [result, setResult] = useState<DiscoverResultDto | null>(null);
   const [loading, setLoading] = useState(true);
   const apiReady = Boolean(getApiBaseUrl());
-  const rankingHint = t("map.rankingHint");
+  const rankingHint = t(`ranking.${result?.weatherGoal ?? "best"}`);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -145,7 +145,7 @@ export default function MapNearbyScreen() {
           )}
 
           {result.destinations.length === 0 ? (
-            <Text style={styles.empty}>{t("home.noDestinations")}</Text>
+            <Text style={styles.empty}>{t(result.forecastUnavailable ? "home.noForecastCoverage" : "home.noDestinations")}</Text>
           ) : (
             result.destinations.map((dest, index) => (
               <DestinationCard

@@ -1,15 +1,12 @@
 "use client";
 
+import type { WeatherGoal } from "@/lib/types";
 import { useI18n } from "@/components/i18n/locale-provider";
 import { cn } from "@/lib/utils";
 
-/**
- * Ranking explanation for discover results (home).
- * Same copy as the map nearby help control (`map.rankingHint`).
- */
-export function RankingHint({ className }: { className?: string }) {
+export function RankingHint({ goal, className }: { goal: WeatherGoal; className?: string }) {
   const { t } = useI18n();
-  const hint = t("map.rankingHint");
+  const hint = t(`ranking.${goal}`);
 
   return (
     <div

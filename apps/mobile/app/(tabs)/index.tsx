@@ -790,13 +790,13 @@ export default function DiscoverScreen() {
             <Pressable
               style={styles.rankingHint}
               accessibilityRole="button"
-              accessibilityLabel={t("map.rankingHint")}
+              accessibilityLabel={t(`ranking.${result.weatherGoal}`)}
               onPress={() =>
-                Alert.alert(t("home.bestWeather"), t("map.rankingHint"))
+                Alert.alert(t(`search.goals.${result.weatherGoal}`), t(`ranking.${result.weatherGoal}`))
               }
             >
               <FontAwesome name="question-circle-o" size={16} color={colors.secondary} />
-              <Text style={styles.rankingHintText}>{t("map.rankingHint")}</Text>
+              <Text style={styles.rankingHintText}>{t(`ranking.${result.weatherGoal}`)}</Text>
             </Pressable>
 
             {(result.originCurrent || result.originForecast) && (
@@ -834,7 +834,7 @@ export default function DiscoverScreen() {
           </View>
 
           {result.destinations.length === 0 ? (
-            <Text style={styles.empty}>{t("home.noDestinations")}</Text>
+            <Text style={styles.empty}>{t(result.forecastUnavailable ? "home.noForecastCoverage" : "home.noDestinations")}</Text>
           ) : (
             result.destinations.map((dest, index) => (
               <DestinationCard

@@ -1,14 +1,15 @@
 "use client";
 
+import type { WeatherGoal } from "@/lib/types";
 import { useI18n } from "@/components/i18n/locale-provider";
 
 /**
  * Map side-panel heading with a help-style hint (distinct from About’s `info` icon).
  * Hint expands in-flow so it isn’t clipped by the side nav overflow.
  */
-export function MapNearbyHeading() {
+export function MapNearbyHeading({ goal }: { goal: WeatherGoal }) {
   const { t } = useI18n();
-  const hint = t("map.rankingHint");
+  const hint = t(`ranking.${goal}`);
 
   return (
     <div className="group mb-3 shrink-0">

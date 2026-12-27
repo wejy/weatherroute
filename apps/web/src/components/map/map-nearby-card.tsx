@@ -1,5 +1,6 @@
 "use client";
 
+import { formatSunshine } from "@solviax/i18n";
 import Link from "next/link";
 import type { DestinationDto } from "@/lib/types";
 import { travelModeIcon } from "@/lib/types";
@@ -232,7 +233,9 @@ export function MapNearbyCard({
                 : ""}
             </p>
             <p className="text-xs text-on-surface-variant">
-              {t("map.hoverSun", { score: d.sunshineScore })}
+              {d.forecast.sunshineHours == null
+                ? t("map.hoverSun", { score: d.sunshineScore })
+                : formatSunshine(t, d.forecast.sunshineHours)}
             </p>
           </div>
         )}

@@ -79,6 +79,9 @@ export interface CurrentWeatherDto {
 }
 
 export interface DailyForecastDto {
+  sunshineHours?: number;
+  precipitationHours?: number;
+  windSpeedMaxKmh?: number;
   date: string;
   dayLabel: string;
   tempMaxC: number;
@@ -105,6 +108,7 @@ export interface HourlyForecastDto {
 }
 
 export interface PeriodWeatherDto {
+  sunshineHours?: number;
   label: string;
   rangeLabel: string;
   startDate: string;
@@ -176,6 +180,7 @@ export interface DestinationDto {
 }
 
 export interface DiscoverResultDto {
+  forecastUnavailable?: boolean;
   origin: PlaceDto;
   weatherGoal: WeatherGoal;
   distance: DistanceRange;

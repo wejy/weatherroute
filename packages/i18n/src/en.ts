@@ -72,6 +72,7 @@ const en = {
     rain: "rain {pct}%",
     detecting:
       "Detecting your location to center the map… Allow location access, or type an address or city and search.",
+    noForecastCoverage: "The forecast doesn’t cover all selected dates. Try different dates.",
     noDestinations: "No destinations inside this circle. Try a wider radius.",
   },
   search: {
@@ -116,7 +117,7 @@ const en = {
       dry: "Least rain",
       mild: "Mild temperature",
       rain: "Most rain",
-      warm: "Warm",
+      warm: "Warmest",
     },
   },
   filters: {
@@ -125,7 +126,7 @@ const en = {
     dry: "Least rain",
     mild: "Mild temperature",
     rain: "Most rain",
-    warm: "Warm",
+    warm: "Warmest",
     map: "Map",
   },
   dates: {
@@ -150,7 +151,18 @@ const en = {
     failed: "Couldn’t detect location. Type an address or city instead.",
     coarseHint: "Using an approximate region — tap the pinpoint for GPS.",
   },
+  ranking: {
+    best: "Sunshine, dry weather, comfortable highs and light winds across your trip. Severe weather lowers the ranking.",
+    sun: "Most forecast sunshine hours over your trip.",
+    dry: "Lowest total precipitation, then fewest wet hours.",
+    mild: "Daily highs closest to 20°C, with lighter winds breaking ties.",
+    rain: "Highest total precipitation, then most wet hours.",
+    warm: "Highest temperature during your trip, then highest average daily high.",
+    calm: "Lowest precipitation risk with a preference for cloudy skies.",
+    cloudy: "Most cloudy or partly cloudy days.",
+  },
   card: {
+    sunshine: "{hours} h {minutes} min of sunshine",
     now: "Now",
     forecast: "Forecast",
     rain: "rain {pct}%",
@@ -205,7 +217,6 @@ const en = {
     rainAmount: "Rain amount: {mm} mm",
     generateRoute: "Generate Route",
     rankedName: "{rank}. {name}",
-    rankingHint: "These destinations are ranked based on your preferences",
     filterWeather: "Filter Weather",
     hideFilters: "Hide filters",
     detecting: "Detecting your location…",

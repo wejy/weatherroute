@@ -61,6 +61,7 @@ async function lookupCache(
     const hourly = mem.value.hourly;
     if (
       mem.value.provider !== (env.useMockWeather ? "mock" : "open-meteo") ||
+      !mem.value.daily?.some((day) => day.sunshineHours != null) ||
       !hourly?.length ||
       !hourly.some((h) => h.precipitationMm != null)
     ) {
