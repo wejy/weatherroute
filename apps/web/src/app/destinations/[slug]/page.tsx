@@ -237,42 +237,46 @@ export default async function DestinationPage({
           </div>
           <div className="rounded-xl border border-primary/20 bg-primary/5 p-5 shadow-[0px_4px_20px_rgba(0,0,0,0.05)]">
             <p className="text-sm font-medium tracking-wide text-primary uppercase">
-              {t("destination.forecast")} · {period.rangeLabel}
+              {t("destination.forecast")} · {window.rangeLabel}
             </p>
-            <div className="mt-3 flex items-center gap-3">
-              <span
-                className={`material-symbols-outlined fill-icon text-3xl ${weatherIconClass(period.condition)}`}
-              >
-                {weatherIcon(period.condition)}
-              </span>
-              <div>
-                <p className="text-2xl font-semibold text-on-surface">
-                  {formatTemp(period.tempMinC)}–{formatTemp(period.tempMaxC)}C
-                </p>
-                <p className="text-on-surface-variant">
-                  {translateCondition(dict, period.condition)} ·{" "}
-                  {t("destination.peakRain", {
-                    pct: period.peakRainProbability,
-                  })}
-                  {period.peakRainProbability !== period.rainProbability
-                    ? ` · ${t("destination.avgRain", { pct: period.rainProbability })}`
-                    : ""}{" "}
-                  · {period.sunshineHours == null
-                    ? t("destination.sunScore", { score: period.sunshineScore })
-                    : formatSunshine(t, period.sunshineHours)}
-                </p>
+            {period ? (
+              <div className="mt-3 flex items-center gap-3">
+                <span
+                  className={`material-symbols-outlined fill-icon text-3xl ${weatherIconClass(period.condition)}`}
+                >
+                  {weatherIcon(period.condition)}
+                </span>
+                <div>
+                  <p className="text-2xl font-semibold text-on-surface">
+                    {formatTemp(period.tempMinC)}–{formatTemp(period.tempMaxC)}C
+                  </p>
+                  <p className="text-on-surface-variant">
+                    {translateCondition(dict, period.condition)} ·{" "}
+                    {t("destination.peakRain", {
+                      pct: period.peakRainProbability,
+                    })}
+                    {period.peakRainProbability !== period.rainProbability
+                      ? ` · ${t("destination.avgRain", { pct: period.rainProbability })}`
+                      : ""}{" "}
+                    · {period.sunshineHours == null
+                      ? t("destination.sunScore", { score: period.sunshineScore })
+                      : formatSunshine(t, period.sunshineHours)}
+                  </p>
+                </div>
               </div>
-            </div>
+            ) : (
+              <p className="mt-3">{t("home.noForecastCoverage")}</p>
+            )}
           </div>
         </section>
 
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
           <div className="space-y-8 lg:col-span-8">
             <ForecastCharts
-              key={`charts-${period.startDate}-${period.endDate}`}
+              key={`charts-${window.startDate}-${window.endDate}`}
               days={chartDays}
-              periodStart={period.startDate}
-              periodEnd={period.endDate}
+              periodStart={window.startDate}
+              periodEnd={window.endDate}
               provider={weather.provider}
               hourly={weather.hourly}
             />

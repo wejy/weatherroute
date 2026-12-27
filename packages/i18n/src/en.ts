@@ -72,6 +72,7 @@ const en = {
     rain: "rain {pct}%",
     detecting:
       "Detecting your location to center the map… Allow location access, or type an address or city and search.",
+    noForecastCoverage: "The forecast doesn’t cover all selected dates. Try different dates.",
     noDestinations: "No destinations inside this circle. Try a wider radius.",
   },
   search: {

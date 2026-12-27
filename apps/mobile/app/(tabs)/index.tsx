@@ -834,7 +834,7 @@ export default function DiscoverScreen() {
           </View>
 
           {result.destinations.length === 0 ? (
-            <Text style={styles.empty}>{t("home.noDestinations")}</Text>
+            <Text style={styles.empty}>{t(result.forecastUnavailable ? "home.noForecastCoverage" : "home.noDestinations")}</Text>
           ) : (
             result.destinations.map((dest, index) => (
               <DestinationCard

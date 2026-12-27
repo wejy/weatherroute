@@ -1,4 +1,4 @@
-import { withForecastQuota } from "@/server/dal/forecast-quota";
+import { chargeableDiscover, withForecastQuota } from "@/server/dal/forecast-quota";
 import { Suspense } from "react";
 import Link from "next/link";
 import { discoverQuerySchema } from "@/lib/validation/schemas";
@@ -72,7 +72,7 @@ export default async function HomePage({
       },
     },
     () => discoverDestinations(parsed, locale),
-    (data) => data.origin.id !== "pending",
+    chargeableDiscover,
   );
   const { tier } = await resolveDiscoverLimits();
 
@@ -337,7 +337,7 @@ export default async function HomePage({
                   <p className="rounded-2xl border border-outline-variant/20 bg-surface/90 p-8 text-center text-on-surface-variant backdrop-blur-xl">
                     {result.origin.id === "pending"
                       ? t("home.detecting")
-                      : t("home.noDestinations")}
+                      : t(result.forecastUnavailable ? "home.noForecastCoverage" : "home.noDestinations")}
                   </p>
                 )}
               </section>
