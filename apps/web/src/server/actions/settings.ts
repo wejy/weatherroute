@@ -1,5 +1,6 @@
 "use server";
 
+import { DISCOVER_PARAM_KEYS, pickParams, tripLoginHref, withQuery } from "@/lib/discover-query";
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -14,15 +15,18 @@ import {
 import { getCurrentUser, signOut } from "@/server/auth/session";
 import { DISCOVER_PRO_DISPLAY_MAX } from "@/lib/distance";
 
-export async function saveDiscoverDisplayAction(formData: FormData) {
+export async function saveDiscoverDisplayAction(
+  trip: Record<string, string>,
+  formData: FormData,
+) {
   const user = await getCurrentUser();
   if (!user) {
-    redirect("/login?next=/settings");
+    redirect(tripLoginHref("/settings", trip));
   }
 
   const raw = Number(formData.get("display"));
   if (!DISCOVER_DISPLAY_OPTIONS.includes(raw as (typeof DISCOVER_DISPLAY_OPTIONS)[number])) {
-    redirect("/settings?error=display");
+    redirect(withQuery("/settings?error=display", pickParams(trip, DISCOVER_PARAM_KEYS)));
   }
 
   const { tier } = await getDiscoverTierForSettings();
@@ -44,13 +48,16 @@ export async function saveDiscoverDisplayAction(formData: FormData) {
   revalidatePath("/");
   revalidatePath("/map");
   revalidatePath("/settings");
-  redirect("/settings?saved=1");
+  redirect(withQuery("/settings?saved=1", pickParams(trip, DISCOVER_PARAM_KEYS)));
 }
 
-export async function saveSameCountryOnlyAction(formData: FormData) {
+export async function saveSameCountryOnlyAction(
+  trip: Record<string, string>,
+  formData: FormData,
+) {
   const user = await getCurrentUser();
   if (!user) {
-    redirect("/login?next=/settings");
+    redirect(tripLoginHref("/settings", trip));
   }
 
   const enabled = formData.get("sameCountryOnly") === "on";
@@ -59,7 +66,7 @@ export async function saveSameCountryOnlyAction(formData: FormData) {
   revalidatePath("/");
   revalidatePath("/map");
   revalidatePath("/settings");
-  redirect("/settings?saved=1");
+  redirect(withQuery("/settings?saved=1", pickParams(trip, DISCOVER_PARAM_KEYS)));
 }
 
 export async function settingsSignOutAction() {

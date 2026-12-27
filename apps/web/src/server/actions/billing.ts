@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { DISCOVER_PARAM_KEYS, pickParams, withQuery } from "@/lib/discover-query";
 import { requireUser } from "@/server/auth/session";
 import {
   createBillingPortalSession,
@@ -27,14 +28,15 @@ function isNextRedirect(err: unknown): boolean {
   );
 }
 
-export async function startCheckoutAction(formData: FormData) {
+export async function startCheckoutAction(params: Record<string, string>, formData: FormData) {
+  const trip = pickParams(params, DISCOVER_PARAM_KEYS);
   const user = await requireUser();
   if (!isStripeBillingConfigured()) {
-    redirect("/pro?checkout=unavailable");
+    redirect(withQuery("/pro?checkout=unavailable", trip));
   }
   const plan = parsePlan(formData.get("plan"));
   if (!plan) {
-    redirect("/pro?checkout=invalid");
+    redirect(withQuery("/pro?checkout=invalid", trip));
   }
   try {
     const { url } = await createCheckoutSession({
@@ -46,14 +48,15 @@ export async function startCheckoutAction(formData: FormData) {
   } catch (err) {
     if (isNextRedirect(err)) throw err;
     log.error({ err, plan, userId: user.id }, "checkout session failed");
-    redirect("/pro?checkout=error");
+    redirect(withQuery("/pro?checkout=error", trip));
   }
 }
 
-export async function openBillingPortalAction() {
+export async function openBillingPortalAction(params: Record<string, string> = {}) {
+  const trip = pickParams(params, DISCOVER_PARAM_KEYS);
   const user = await requireUser();
   if (!process.env.STRIPE_SECRET_KEY?.trim()) {
-    redirect("/settings?billing=unavailable");
+    redirect(withQuery("/settings?billing=unavailable", trip));
   }
   try {
     const { url } = await createBillingPortalSession({
@@ -64,6 +67,6 @@ export async function openBillingPortalAction() {
   } catch (err) {
     if (isNextRedirect(err)) throw err;
     log.error({ err, userId: user.id }, "billing portal failed");
-    redirect("/settings?billing=error");
+    redirect(withQuery("/settings?billing=error", trip));
   }
 }

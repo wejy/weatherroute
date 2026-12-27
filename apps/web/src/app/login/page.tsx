@@ -112,7 +112,7 @@ export default async function LoginPage({
               nextParam={nextParam}
             />
           ) : (
-            <form action={loginDemoAction}>
+            <form action={loginDemoAction.bind(null, nextParam)}>
               <button
                 type="submit"
                 className="w-full rounded-lg bg-primary py-3 font-semibold text-on-primary transition-colors hover:bg-primary-container hover:text-on-primary-container"

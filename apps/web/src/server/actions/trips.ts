@@ -12,6 +12,7 @@ import {
 import { requestEmailOtp } from "@/server/auth/otp";
 import { createTrip, deleteTrip, TripSaveLimitError } from "@/server/dal/trips";
 import { haversineKm } from "@/server/integrations/mocks/data";
+import { preserveDiscoverHref } from "@/lib/discover-query";
 import { getClientIpFromHeaders } from "@/lib/client-ip";
 import { saveTripInputSchema } from "@/lib/validation/schemas";
 import {
@@ -20,9 +21,11 @@ import {
   verifyRecaptchaToken,
 } from "@/lib/recaptcha";
 
-export async function loginDemoAction() {
+export async function loginDemoAction(next: string) {
   await signInDemo();
-  redirect("/settings");
+  const [path, query] = next.split("?");
+  const target = path === "/pro" ? "/pro" : "/settings";
+  redirect(preserveDiscoverHref(target, new URLSearchParams(query)));
 }
 
 export async function requestOtpAction(formData: FormData) {

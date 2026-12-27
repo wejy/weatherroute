@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { DiscoverQueryLink } from "@/components/discover/discover-query-link";
 import { cn } from "@/lib/utils";
 
 /**
@@ -25,7 +25,7 @@ export function MobileChromeAuth({
 }) {
   if (signedIn) {
     return (
-      <Link
+      <DiscoverQueryLink
         href="/settings"
         aria-label={settingsLabel}
         title={signedInAsTitle}
@@ -66,18 +66,18 @@ export function MobileChromeAuth({
         >
           settings
         </span>
-      </Link>
+      </DiscoverQueryLink>
     );
   }
 
   const loginHref = `/login?next=${encodeURIComponent(loginNext)}`;
   return (
-    <Link
+    <DiscoverQueryLink
       href={loginHref}
       data-testid="nav-sign-in"
       className="inline-flex h-11 shrink-0 items-center justify-center rounded-full bg-primary px-4 text-sm font-semibold text-on-primary shadow-sm transition-colors hover:bg-primary-container hover:text-on-primary-container"
     >
       {signInLabel}
-    </Link>
+    </DiscoverQueryLink>
   );
 }
