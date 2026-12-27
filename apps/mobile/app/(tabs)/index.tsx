@@ -366,6 +366,9 @@ export default function DiscoverScreen() {
   const pick = result?.recommendation &&
     formatRecommendation(t, locale, result.recommendation, result.origin.name);
   const rankingHint = result ? t(`ranking.${result.weatherGoal}`) : "";
+  const rankingDetails = pick
+    ? [pick.title, pick.facts, pick.comparison, pick.detail, rankingHint].filter(Boolean).join(" ")
+    : rankingHint;
 
   return (
     <ScrollView
@@ -800,11 +803,9 @@ export default function DiscoverScreen() {
             <Pressable
               style={styles.rankingHint}
               accessibilityRole="button"
-              accessibilityLabel={pick
-                ? [pick.title, pick.facts, pick.comparison, pick.detail, rankingHint].filter(Boolean).join(" ")
-                : rankingHint}
+              accessibilityLabel={rankingDetails}
               onPress={() =>
-                Alert.alert(t(`search.goals.${result.weatherGoal}`), rankingHint)
+                Alert.alert(t(`search.goals.${result.weatherGoal}`), rankingDetails)
               }
             >
               <FontAwesome name="question-circle-o" size={16} color={colors.secondary} />

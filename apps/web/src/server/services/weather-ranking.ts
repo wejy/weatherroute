@@ -108,11 +108,13 @@ export function recommend(
     originMatch = difference < 0 ? "better" : difference > 0 ? "worse" : "equal";
   }
 
-  const sorted = days.map(day => ({ date: day.date, rank: weatherRank(goal, [day]) }))
+  const sorted = days.map(day => ({ day, rank: weatherRank(goal, [day]) }))
     .sort((a, b) => compareRanks(a.rank, b.rank));
   const [first, second] = sorted;
-  const bestDay = first && second && compareRanks(first.rank, second.rank) < 0
-    ? first.date : undefined;
+  const missingWindTie = goal === "mild" && first && second && first.rank[0] === second.rank[0] &&
+    sorted.some(({ day, rank }) => rank[0] === first.rank[0] && day.windSpeedMaxKmh == null);
+  const bestDay = first && second && !missingWindTie && compareRanks(first.rank, second.rank) < 0
+    ? first.day.date : undefined;
 
   return {
     name, goal, bestDay, originMatch, originValue,

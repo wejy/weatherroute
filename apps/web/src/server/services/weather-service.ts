@@ -401,6 +401,12 @@ export async function discoverDestinations(
   const originDays = originWeather
     ? pickDaysForWindow(originWeather, dateWindow.startDate, dateWindow.endDate)
     : [];
+  const recommendation = top ? recommend(goal, top.dest.name, top.days, top.weather, originDays) : undefined;
+  // A destination's local forecast can shift by a day at the forecast boundary.
+  if (recommendation && (top.days[0]?.date !== dateWindow.startDate ||
+      top.days.at(-1)?.date !== dateWindow.endDate)) {
+    recommendation.bestDay = undefined;
+  }
   const destinationsWithImages = await enrichDestinationImages(destinations, {
     locale,
     curatedById: catalogById,
@@ -451,7 +457,7 @@ export async function discoverDestinations(
     endDate: dateWindow.endDate,
     radiusKm,
     destinations: destinationsWithImages,
-    recommendation: top ? recommend(goal, top.dest.name, top.days, top.weather, originDays) : undefined,
+    recommendation,
     forecastUnavailable: candidates.length > 0 && destinations.length === 0,
     mapMarkers,
     originCurrent: originWeather
