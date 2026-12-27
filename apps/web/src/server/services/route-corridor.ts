@@ -110,13 +110,7 @@ export function lookupHourly(
   if (hourly?.length) {
     const exact = hourly.find((h) => normalizeHourKey(h.time) === key);
     if (exact) return exact;
-    // Nearest earlier slot
-    let best: HourlyForecastDto | undefined;
-    for (const h of hourly) {
-      if (normalizeHourKey(h.time) <= key) best = h;
-      else break;
-    }
-    if (best) return best;
+    // Outside hourly coverage the last slot may be several days stale.
   }
   const fb = dailyFallback(weather, key);
   return {

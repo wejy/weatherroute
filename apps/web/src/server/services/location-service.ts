@@ -409,7 +409,11 @@ export async function getRouteWeather(
           weather: forecasts[wi] ?? null,
         };
       });
-      if (samples.some((sample) => !sample.weather)) continue;
+      if (samples.some((sample) => !sample.weather)) {
+        // A manual selection must never silently change corridors.
+        if (meta.route.alternativeIndex === manualAlt) throw new WeatherUnavailableError();
+        continue;
+      }
       const best = findBestDeparture(samples, meta.durationHours, {
         startHour: opts?.departureStartHour ?? null,
         endHour: opts?.departureEndHour ?? null,
@@ -449,6 +453,7 @@ export async function getRouteWeather(
     )[0]!;
 
     const manual = scored.find((s) => s.route.alternativeIndex === manualAlt);
+    if (manualAlt != null && !manual) throw new RoutingUnavailableError();
     const selected = manual ?? (prefer === "weather" ? driest : fastest);
     routed = selected.route;
     selectedSamples = selected.samples;

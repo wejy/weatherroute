@@ -1,3 +1,4 @@
+import { lookupHourly } from "@/server/services/route-corridor";
 import { getRouteWeather } from "@/server/services/location-service";
 import { getMapboxRoutes, searchPlaces, reverseGeocode, type MapboxRoute } from "@/server/integrations/mapbox";
 import { fetchWeatherBatch } from "@/server/integrations/weather";
@@ -46,4 +47,20 @@ test("only complete alternatives compete, retaining their original indices and f
 test("an outage affecting every route fails without invented forecasts", async () => {
   jest.mocked(fetchWeatherBatch).mockImplementationOnce(async (places) => places.map(() => null));
   await expect(getRouteWeather("Start", "End")).rejects.toBeInstanceOf(WeatherUnavailableError);
+});
+
+test("an explicit alternative never silently changes to another corridor", async () => {
+  const weather = await mockWeatherProvider.getForecast({ lat: 60, lon: 24 });
+  jest.mocked(fetchWeatherBatch).mockImplementationOnce(async (places) =>
+    places.map((p) => p.lon === 24.5 ? null : weather),
+  );
+  await expect(getRouteWeather("Start", "End", { altIndex: 0 }))
+    .rejects.toBeInstanceOf(WeatherUnavailableError);
+});
+
+test("a later trip uses its own daily forecast beyond hourly coverage", async () => {
+  const weather = await mockWeatherProvider.getForecast({ lat: 60, lon: 24 });
+  const day = weather.daily[9]!;
+  day.precipitationProbability = 87;
+  expect(lookupHourly(weather, `${day.date}T10:00`).precipitationProbability).toBe(87);
 });
