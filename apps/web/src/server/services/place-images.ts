@@ -66,6 +66,7 @@ type ImagePlace = {
   lon: number;
   locale?: DateLocale;
   curatedImageUrl?: string | null;
+  staticOnly?: boolean;
 };
 
 export async function resolveDestinationImageUrl(input: ImagePlace): Promise<string> {
@@ -73,7 +74,7 @@ export async function resolveDestinationImageUrl(input: ImagePlace): Promise<str
 
   let extras;
   try {
-    extras = await readPlaceExtras(input.id);
+    extras = input.staticOnly ? null : await readPlaceExtras(input.id);
   } catch (error) {
     if (!isDatabaseUnavailableError(error)) throw error;
     log.warn({ placeId: input.id }, "Image cache unavailable, using placeholder");
@@ -105,9 +106,9 @@ export async function resolveDestinationImageUrl(input: ImagePlace): Promise<str
       );
 
   if (summary) {
-    await upsertPlaceExtrasFromWikipedia(input.id, summary).catch(() => {
-      /* place may not exist in DB (static CITY_INDEX ids) */
-    });
+    if (!input.staticOnly) {
+      await upsertPlaceExtrasFromWikipedia(input.id, summary).catch(() => undefined);
+    }
     if (summary.thumbnailUrl) {
       return ensureHttps(summary.thumbnailUrl);
     }
@@ -115,9 +116,9 @@ export async function resolveDestinationImageUrl(input: ImagePlace): Promise<str
 
   const mapboxUrl = mapboxFallbackUrl(input.lat, input.lon);
   if (mapboxUrl) {
-    await upsertPlaceExtrasThumbnail(input.id, mapboxUrl).catch(() => {
-      /* place may not exist in DB */
-    });
+    if (!input.staticOnly) {
+      await upsertPlaceExtrasThumbnail(input.id, mapboxUrl).catch(() => undefined);
+    }
     return mapboxUrl;
   }
 
@@ -127,6 +128,8 @@ export async function resolveDestinationImageUrl(input: ImagePlace): Promise<str
 // Best effort only. Coalesce overlapping searches and cap work per process.
 const pending = new Map<string, ImagePlace>();
 const active = new Set<string>();
+// CITY_INDEX entries without a places row cannot use the extras table.
+const staticThumbnails = new Map<string, { url: string; expires: number }>();
 
 async function fillThumbnails() {
   while (pending.size && active.size < WIKI_CONCURRENCY) {
@@ -134,7 +137,11 @@ async function fillThumbnails() {
     pending.delete(place.id);
     active.add(place.id);
     try {
-      await resolveDestinationImageUrl(place);
+      const url = await resolveDestinationImageUrl(place);
+      if (place.staticOnly) {
+        if (staticThumbnails.size >= 200) staticThumbnails.delete(staticThumbnails.keys().next().value!);
+        staticThumbnails.set(place.id, { url, expires: Date.now() + 60 * 60 * 1000 });
+      }
     } catch (error) {
       log.warn({ err: error, placeId: place.id }, "Thumbnail refresh failed");
     } finally {
@@ -165,12 +172,22 @@ export async function enrichDestinationImages<T extends ImagePlace & { imageUrl:
   }
 
   const images = new Map(rows.map((row) => [row.id, row.thumbnailUrl]));
-  const jobs = missing.filter((d) => images.get(d.id) === null);
+  const jobs: ImagePlace[] = [];
+  for (const { id, name, placeName, lat, lon } of missing) {
+    if (images.get(id)) continue;
+    const staticOnly = !images.has(id);
+    const cached = staticOnly && staticThumbnails.get(id);
+    if (cached && cached.expires > Date.now()) {
+      images.set(id, cached.url);
+      continue;
+    }
+    jobs.push({ id, name, placeName, lat, lon, locale: opts.locale, staticOnly });
+  }
   if (jobs.length) {
     after(async () => {
-      for (const { id, name, placeName, lat, lon } of jobs) {
+      for (const job of jobs) {
         if (pending.size >= 60) break;
-        if (!active.has(id)) pending.set(id, { id, name, placeName, lat, lon, locale: opts.locale });
+        if (!active.has(job.id)) pending.set(job.id, job);
       }
       await Promise.all(Array.from({ length: WIKI_CONCURRENCY }, fillThumbnails));
     });

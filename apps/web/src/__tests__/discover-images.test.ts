@@ -11,7 +11,7 @@ const cards = ["curated", "cached", "cold", "static"].map((id) => ({
   id, name: id, placeName: id, lat: 60, lon: 24, imageUrl: "/" + id,
 }));
 
-test("returns cards before Wikipedia starts, then fills only persistable misses", async () => {
+test("fills missing images after responding and keeps static results out of the database", async () => {
   jest.mocked(readPlaceThumbnails).mockResolvedValueOnce([
     { id: "cached", thumbnailUrl: "//example.org/photo" },
     { id: "cold", thumbnailUrl: null },
@@ -25,13 +25,20 @@ test("returns cards before Wikipedia starts, then fills only persistable misses"
   expect(fetchWikipediaPlaceSummary).not.toHaveBeenCalled();
   const task = jest.mocked(after).mock.calls[0]![0];
   if (typeof task !== "function") throw new Error("Missing background callback");
-  jest.mocked(fetchWikipediaPlaceSummary).mockResolvedValueOnce({
-    title: "Cold", extract: "City", lang: "en", pageUrl: "https://example.org", thumbnailUrl: "https://example.org/image",
-  });
+  jest.mocked(fetchWikipediaPlaceSummary).mockImplementation(async ({ name }) => ({
+    title: "Cold", extract: "City", lang: "en", pageUrl: "https://example.org", thumbnailUrl: `https://example.org/${name}`,
+  }));
   jest.mocked(upsertPlaceExtrasFromWikipedia).mockResolvedValue(undefined);
   await task();
-  expect(fetchWikipediaPlaceSummary).toHaveBeenCalledTimes(1);
+  expect(fetchWikipediaPlaceSummary).toHaveBeenCalledTimes(2);
+  expect(readPlaceExtras).toHaveBeenCalledTimes(1);
+  expect(upsertPlaceExtrasFromWikipedia).toHaveBeenCalledTimes(1);
   expect(upsertPlaceExtrasFromWikipedia).toHaveBeenCalledWith("cold", expect.any(Object));
+
+  jest.mocked(readPlaceThumbnails).mockResolvedValueOnce([]);
+  const repeat = await enrichDestinationImages([cards[3]!], {});
+  expect(repeat[0]?.imageUrl).toBe("https://example.org/static");
+  expect(after).toHaveBeenCalledTimes(1);
 });
 
 test("a dropped optional DB connection does not block or schedule remote lookups", async () => {
