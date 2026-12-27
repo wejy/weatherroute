@@ -1,3 +1,4 @@
+import { withForecastQuota } from "@/server/dal/forecast-quota";
 import Link from "next/link";
 import { Suspense } from "react";
 import { getRouteWeather } from "@/server/services/location-service";
@@ -205,16 +206,39 @@ export default async function RoutesPage({
   const h = await headers();
   const clientIp = getClientIpFromHeaders(h);
   const needsDestination = !to.trim();
-  const gate = await gateRouteAccess({
-    consume: !needsDestination,
-    clientKey: clientIp !== "local" ? clientIp : undefined,
-    meta: {
-      from,
-      to: to || "(empty)",
-      mode,
-      path: "/routes",
+  const { gate, result: route } = await withForecastQuota(
+    gateRouteAccess,
+    {
+      consume: !needsDestination,
+      clientKey: clientIp !== "local" ? clientIp : undefined,
+      meta: {
+        from,
+        to: to || "(empty)",
+        mode,
+        path: "/routes",
+      },
     },
-  });
+    async () => {
+      if (needsDestination) return null;
+      return getRouteWeather(from, to, {
+        fromLat,
+        fromLon,
+        toLat,
+        toLon,
+        fromId,
+        toId,
+        mode,
+        locale,
+        altIndex,
+        prefer: "weather",
+        departureStartHour: departure.startHour,
+        departureEndHour: departure.endHour,
+        datePreset: dateWindow.preset,
+        startDate: dateWindow.startDate,
+        endDate: dateWindow.endDate,
+      });
+    },
+  );
 
   const fromPlaceSeed: PlaceDto | undefined =
     fromLat != null && fromLon != null
@@ -291,7 +315,7 @@ export default async function RoutesPage({
     );
   }
 
-  if (needsDestination) {
+  if (!route) {
     return (
       <div
         data-testid="routes-page-need-destination"
@@ -344,24 +368,6 @@ export default async function RoutesPage({
       </div>
     );
   }
-
-  const route = await getRouteWeather(from, to, {
-    fromLat,
-    fromLon,
-    toLat,
-    toLon,
-    fromId,
-    toId,
-    mode,
-    locale,
-    altIndex,
-    prefer: "weather",
-    departureStartHour: departure.startHour,
-    departureEndHour: departure.endHour,
-    datePreset: dateWindow.preset,
-    startDate: dateWindow.startDate,
-    endDate: dateWindow.endDate,
-  });
 
   const shareWaypoints = route.waypoints
     .filter((wp) => wp.role === "midpoint")

@@ -1,3 +1,4 @@
+import { withForecastQuota } from "@/server/dal/forecast-quota";
 import { NextRequest, NextResponse } from "next/server";
 import { discoverQuerySchema } from "@/lib/validation/schemas";
 import { rateLimit } from "@/lib/rate-limit";
@@ -30,21 +31,29 @@ export async function GET(request: NextRequest) {
     }
 
     const active = isActiveDiscoverQuery(parsed.data);
-    const gate = await gateDiscoverAccess({
-      consume: active,
-      clientKey: ip,
-      meta: {
-        origin: parsed.data.origin,
-        weatherGoal: parsed.data.weatherGoal,
-        path: "/api/discover",
-        ...(Number.isFinite(parsed.data.lat) &&
-        Number.isFinite(parsed.data.lon)
-          ? { lat: parsed.data.lat, lon: parsed.data.lon }
-          : {}),
+    const { gate, result } = await withForecastQuota(
+      gateDiscoverAccess,
+      {
+        consume: active,
+        clientKey: ip,
+        meta: {
+          origin: parsed.data.origin,
+          weatherGoal: parsed.data.weatherGoal,
+          path: "/api/discover",
+          ...(Number.isFinite(parsed.data.lat) &&
+          Number.isFinite(parsed.data.lon)
+            ? { lat: parsed.data.lat, lon: parsed.data.lon }
+            : {}),
+        },
       },
-    });
+      async () => {
+        const locale = parsed.data.lang ?? await getLocale();
+        return discoverDestinations(parsed.data, locale);
+      },
+      (data) => data.origin.id !== "pending",
+    );
 
-    if (gate.paywalled) {
+    if (!result) {
       log.warn(
         {
           origin: parsed.data.origin,
@@ -63,16 +72,13 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const locale =
-      parsed.data.lang ?? ((await getLocale()) === "fi" ? "fi" : "en");
-    const result = await discoverDestinations(parsed.data, locale);
     log.info(
       {
         origin: parsed.data.origin,
         weatherGoal: parsed.data.weatherGoal,
         distance: parsed.data.distance,
         destinations: result.destinations.length,
-        consumed: active,
+        consumed: active && result.origin.id !== "pending",
         remaining: gate.quota?.remaining,
       },
       "discover ok",

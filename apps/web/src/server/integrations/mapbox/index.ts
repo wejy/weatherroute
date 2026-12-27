@@ -1,5 +1,6 @@
 import "server-only";
 
+import { getDictionary } from "@solviax/i18n";
 import { createModuleLogger } from "@/lib/logger";
 import type { PlaceDto } from "@/lib/types";
 import { env, hasMapbox } from "@/lib/env";
@@ -55,6 +56,7 @@ export async function searchPlaces(
   const q = query.trim();
   if (q.length < 2) return [];
 
+  let retryPrecise = false;
   if (mode === "precise" && hasMapbox()) {
     try {
       const results = await mapboxSearch(q, Math.min(limit + 5, 10), {
@@ -65,6 +67,7 @@ export async function searchPlaces(
       const filtered = filterBlockedPlaces(results).slice(0, limit);
       if (filtered.length > 0) return filtered;
     } catch (error) {
+      retryPrecise = error instanceof DOMException && error.name === "TimeoutError";
       log.warn({ err: error }, "[geocode] Mapbox precise search failed");
     }
   }
@@ -80,10 +83,10 @@ export async function searchPlaces(
     log.warn({ err: error }, "[geocode] Open-Meteo search failed");
   }
 
-  if (mode === "cities" && hasMapbox()) {
+  if ((mode === "cities" || retryPrecise) && hasMapbox()) {
     try {
       const results = await mapboxSearch(q, Math.min(limit + 5, 10), {
-        types: CITY_TYPES,
+        types: retryPrecise ? PRECISE_TYPES : CITY_TYPES,
         lang: opts.lang,
         proximity: opts.proximity,
       });
@@ -93,7 +96,7 @@ export async function searchPlaces(
     }
   }
 
-  return filterBlockedPlaces(mockSearch(q, limit));
+  return env.useMocks ? filterBlockedPlaces(mockSearch(q, limit)) : [];
 }
 
 async function mapboxSearch(
@@ -121,7 +124,7 @@ async function mapboxSearch(
   }
 
   const res = await fetch(url.toString(), {
-    signal: AbortSignal.timeout(3000),
+    signal: AbortSignal.timeout(5000),
     next: { revalidate: 3600 },
   });
   if (!res.ok) throw new Error(`Mapbox geocode ${res.status}`);
@@ -208,8 +211,11 @@ export async function reverseGeocode(
     }
     return remember(place);
   } catch (error) {
-    log.warn({ err: error }, "[geocode] reverse failed, using nearest mock");
-    return remember(nearestMock(lat, lon, lang));
+    log.warn({ err: error }, "[geocode] reverse failed");
+    if (env.useMocks) return remember(nearestMock(lat, lon, lang));
+    // Keep the GPS fix, without caching an outage as a resolved city.
+    const name = getDictionary(lang).location.coordinates;
+    return { id: `coord-${lat},${lon}`, lat, lon, name, placeName: name };
   }
 }
 
@@ -228,7 +234,7 @@ async function mapboxReverse(
   url.searchParams.set("language", lang);
 
   const res = await fetch(url.toString(), {
-    signal: AbortSignal.timeout(3000),
+    signal: AbortSignal.timeout(5000),
     next: { revalidate: 86400 },
   });
   if (!res.ok) throw new Error(`Mapbox reverse ${res.status}`);
@@ -344,7 +350,7 @@ export async function getMapboxRoutes(
   }
 
   const res = await fetch(url.toString(), {
-    signal: AbortSignal.timeout(6000),
+    signal: AbortSignal.timeout(10000),
     next: { revalidate: 3600 },
   });
   if (!res.ok) {

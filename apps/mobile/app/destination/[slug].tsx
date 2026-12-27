@@ -100,7 +100,7 @@ export default function DestinationScreen() {
     } catch (error) {
       setError(
         error instanceof ApiError && error.isServiceUnavailable
-          ? t("errors.forecastUnavailable")
+          ? error.isForecastUnavailable ? t("errors.forecastUnavailable") : t("mobile.serviceUnavailable")
           : t("mobile.errorGeneric"),
       );
       setWeather(null);

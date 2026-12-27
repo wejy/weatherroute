@@ -316,7 +316,7 @@ export default function RoutesScreen() {
             e instanceof Error && e.message === "NETWORK"
               ? t("mobile.networkError")
               : e instanceof ApiError && e.isServiceUnavailable
-                ? t("mobile.serviceUnavailable")
+                ? e.isForecastUnavailable ? t("errors.forecastUnavailable") : t("mobile.serviceUnavailable")
                 : t("mobile.errorGeneric");
           setError(message);
           setRoute(null);

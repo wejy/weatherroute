@@ -75,6 +75,11 @@ export class ApiError extends Error {
     return b?.error === "SERVICE_UNAVAILABLE" || this.status === 503;
   }
 
+  get isForecastUnavailable(): boolean {
+    const body = this.body as { reason?: string } | null;
+    return this.status === 503 && body?.reason === "WEATHER_UNAVAILABLE";
+  }
+
   get quota(): PublicQuota | null {
     const b = this.body as { quota?: PublicQuota | null } | null;
     return b?.quota ?? null;
