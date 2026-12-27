@@ -152,3 +152,19 @@ it("refreshes before expiry without losing the previous good forecast on failure
   expect(readWeatherCacheBatch).not.toHaveBeenCalled();
   expect(writeWeatherCache).toHaveBeenCalledTimes(1);
 });
+
+it("keeps the previous forecast when a refresh returns incomplete data", async () => {
+  const p = { lat: 63, lon: 23 };
+  const weather = { ...await mockWeatherProvider.getForecast(p), provider: "open-meteo" as const };
+  jest.mocked(openMeteoForecastBatch).mockResolvedValueOnce([weather]);
+  await fetchWeatherBatch([p], "en", "refresh");
+
+  for (const partial of [{ daily: [] }, { daily: weather.daily.slice(1) }, { hourly: [] }]) {
+    jest.mocked(openMeteoForecastBatch).mockResolvedValueOnce([{ ...weather, ...partial }]);
+    expect(await fetchWeatherBatch([p], "en", "refresh")).toEqual([null]);
+  }
+
+  expect(writeWeatherCache).toHaveBeenCalledTimes(1);
+  expect((await fetchWeatherBatch([p]))[0]?.daily).toHaveLength(16);
+  expect(readWeatherCacheBatch).not.toHaveBeenCalled();
+});
