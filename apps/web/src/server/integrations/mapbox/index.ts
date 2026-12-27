@@ -80,10 +80,10 @@ export async function searchPlaces(
     log.warn({ err: error }, "[geocode] Open-Meteo search failed");
   }
 
-  if (hasMapbox()) {
+  if (mode === "cities" && hasMapbox()) {
     try {
       const results = await mapboxSearch(q, Math.min(limit + 5, 10), {
-        types: mode === "cities" ? CITY_TYPES : PRECISE_TYPES,
+        types: CITY_TYPES,
         lang: opts.lang,
         proximity: opts.proximity,
       });
@@ -120,7 +120,10 @@ async function mapboxSearch(
     );
   }
 
-  const res = await fetch(url.toString(), { next: { revalidate: 3600 } });
+  const res = await fetch(url.toString(), {
+    signal: AbortSignal.timeout(3000),
+    next: { revalidate: 3600 },
+  });
   if (!res.ok) throw new Error(`Mapbox geocode ${res.status}`);
   recordUsageEvent({
     type: USAGE_TYPES.extMapboxGeocode,
@@ -224,7 +227,10 @@ async function mapboxReverse(
   url.searchParams.set("types", "place,locality,neighborhood,address,poi");
   url.searchParams.set("language", lang);
 
-  const res = await fetch(url.toString(), { next: { revalidate: 86400 } });
+  const res = await fetch(url.toString(), {
+    signal: AbortSignal.timeout(3000),
+    next: { revalidate: 86400 },
+  });
   if (!res.ok) throw new Error(`Mapbox reverse ${res.status}`);
   recordUsageEvent({
     type: USAGE_TYPES.extMapboxGeocode,
@@ -337,7 +343,10 @@ export async function getMapboxRoutes(
     url.searchParams.set("alternatives", "true");
   }
 
-  const res = await fetch(url.toString(), { next: { revalidate: 3600 } });
+  const res = await fetch(url.toString(), {
+    signal: AbortSignal.timeout(6000),
+    next: { revalidate: 3600 },
+  });
   if (!res.ok) {
     throw new Error(`Mapbox directions ${res.status}`);
   }

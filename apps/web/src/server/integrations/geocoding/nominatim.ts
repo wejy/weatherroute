@@ -40,6 +40,7 @@ export async function nominatimReverse(
   url.searchParams.set("addressdetails", "1");
 
   const res = await fetch(url.toString(), {
+    signal: AbortSignal.timeout(3000),
     headers: {
       Accept: "application/json",
       "Accept-Language": lang === "fi" ? "fi,en" : "en",

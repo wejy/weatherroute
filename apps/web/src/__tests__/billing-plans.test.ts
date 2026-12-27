@@ -22,6 +22,10 @@ import {
 } from "@/server/billing/webhook-guards";
 
 describe("billing plans", () => {
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
   it("exposes VAT-inclusive list amounts", () => {
     expect(BILLING_PLANS.one_time.amountCents).toBe(199);
     expect(BILLING_PLANS.monthly.amountCents).toBe(299);
@@ -47,6 +51,7 @@ describe("billing plans", () => {
 
   it(`expires one-time Pro after ${ONE_TIME_VALIDITY_DAYS} days`, () => {
     const now = new Date("2026-08-02T12:00:00.000Z");
+    jest.useFakeTimers({ now });
     const fresh = new Date("2026-07-01T12:00:00.000Z");
     const expired = new Date("2026-04-01T12:00:00.000Z");
 

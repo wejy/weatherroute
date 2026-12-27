@@ -1,5 +1,8 @@
 import "server-only";
 
+import { isDatabaseUnavailableError } from "@/lib/db-errors";
+import { createModuleLogger } from "@/lib/logger";
+
 import { placeholderImageFor } from "@/server/integrations/places/candidates";
 import { mapboxStaticImageUrl } from "@/server/integrations/mapbox/static-image";
 import { fetchWikipediaPlaceSummary } from "@/server/integrations/wikipedia";
@@ -10,6 +13,7 @@ import {
 } from "@/server/dal/place-extras";
 import type { DateLocale } from "@/lib/dates";
 
+const log = createModuleLogger("server.services.place-images");
 const WIKI_FETCH_MS = 4500;
 /** Avoid Wikipedia / Wikimedia 429 on cold discover. */
 const WIKI_CONCURRENCY = 2;
@@ -86,7 +90,14 @@ export async function resolveDestinationImageUrl(input: {
 }): Promise<string> {
   if (input.curatedImageUrl) return input.curatedImageUrl;
 
-  const extras = await readPlaceExtras(input.id);
+  let extras;
+  try {
+    extras = await readPlaceExtras(input.id);
+  } catch (error) {
+    if (!isDatabaseUnavailableError(error)) throw error;
+    log.warn({ placeId: input.id }, "Image cache unavailable, using placeholder");
+    return placeholderImageFor(input.id);
+  }
   if (extras?.thumbnailUrl) {
     return ensureHttps(extras.thumbnailUrl);
   }

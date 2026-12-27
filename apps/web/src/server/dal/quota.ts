@@ -7,6 +7,7 @@ import { nanoid } from "nanoid";
 import { env } from "@/lib/env";
 import { rateLimit, peekRateLimit } from "@/lib/rate-limit";
 import { getClientIpFromHeaders } from "@/lib/client-ip";
+import { retryDisconnectedRead } from "@/lib/db-errors";
 import { getDb } from "@/db";
 import {
   anonymousSessions,
@@ -116,11 +117,14 @@ async function ensureAnonSession(): Promise<{
   // Reject obviously forged / oversized ids
   if (cookieId.length < 8 || cookieId.length > 80) return null;
 
-  const [existing] = await db
-    .select()
-    .from(anonymousSessions)
-    .where(eq(anonymousSessions.cookieId, cookieId))
-    .limit(1);
+  const sessionCookie = cookieId;
+  const [existing] = await retryDisconnectedRead(() =>
+    db
+      .select()
+      .from(anonymousSessions)
+      .where(eq(anonymousSessions.cookieId, sessionCookie))
+      .limit(1),
+  );
 
   if (existing) {
     return {

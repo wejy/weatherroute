@@ -79,3 +79,22 @@ function matchesUnavailableText(text: string): boolean {
 
 /** Public API / UI code — never include SQL or host details. */
 export const SERVICE_UNAVAILABLE_CODE = "SERVICE_UNAVAILABLE" as const;
+
+/** Retry a dropped pooled connection once, only for idempotent reads.
+ * Do not repeat slow connect timeouts, writes or quota increments. */
+export async function retryDisconnectedRead<T>(read: () => Promise<T>): Promise<T> {
+  try {
+    return await read();
+  } catch (error) {
+    const cause = error instanceof Error ? error.cause ?? error : error;
+    if (
+      !cause ||
+      typeof cause !== "object" ||
+      !("code" in cause) ||
+      !["ECONNRESET", "EPIPE", "CONNECTION_CLOSED", "08006"].includes(String(cause.code))
+    ) {
+      throw error;
+    }
+    return read();
+  }
+}

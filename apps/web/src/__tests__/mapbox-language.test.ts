@@ -121,7 +121,20 @@ describe("syncMapboxBasemapLocale", () => {
     expect(onReady).toHaveBeenCalledTimes(1);
   });
 
-  it("waits for style.load when style is not ready", () => {
+  it("discards a pending sync when the language changes before render", () => {
+    const mock = createMockMap(null);
+    mock.__styleLoaded = false;
+    const onReady = jest.fn();
+    const options = { map: asMap(mock), basemapStyle: basemap, onReady };
+    syncMapboxBasemapLocale({ ...options, locale: "fi" });
+    syncMapboxBasemapLocale({ ...options, locale: "en" });
+    mock.__styleLoaded = true;
+    mock.__once.get("render")?.forEach((handler) => handler());
+    expect(mock.__language).toBe("en");
+    expect(onReady).toHaveBeenCalledTimes(1);
+  });
+
+  it("waits for a render with ready sources after style.load", () => {
     const mock = createMockMap(null);
     mock.__styleLoaded = false;
     const onReady = jest.fn();
@@ -134,8 +147,10 @@ describe("syncMapboxBasemapLocale", () => {
     });
     expect(onReady).not.toHaveBeenCalled();
 
+    mock.__once.get("render")?.shift()?.();
+    expect(onReady).not.toHaveBeenCalled();
     mock.__styleLoaded = true;
-    const handlers = mock.__once.get("style.load") ?? [];
+    const handlers = mock.__once.get("render") ?? [];
     handlers.forEach((handler) => handler());
 
     expect(mock.__language).toBe("fi");

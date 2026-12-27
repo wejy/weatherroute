@@ -423,6 +423,7 @@ export function MapboxRouteMap({
 
     return () => {
       map.off("style.load", onStyleLoad);
+      clearMapboxBasemapLocaleCache(map);
       markersRef.current.forEach((m) => m.remove());
       markersRef.current = [];
       safeRemoveMap(map);

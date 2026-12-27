@@ -1,5 +1,7 @@
 import "server-only";
 
+import { isDatabaseUnavailableError } from "@/lib/db-errors";
+
 import { getWikipediaSummaryForPlace } from "@/server/services/wikipedia-summary";
 import type { WikipediaSummary } from "@/server/integrations/wikipedia";
 
@@ -10,6 +12,11 @@ export async function getDestinationWikipediaSummary(input: {
   lon: number;
   lang: "en" | "fi";
 }): Promise<WikipediaSummary | null> {
-  const { summary } = await getWikipediaSummaryForPlace(input);
-  return summary;
+  try {
+    const { summary } = await getWikipediaSummaryForPlace(input);
+    return summary;
+  } catch (error) {
+    if (!isDatabaseUnavailableError(error)) throw error;
+    return null;
+  }
 }
