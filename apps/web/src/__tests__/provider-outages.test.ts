@@ -140,10 +140,19 @@ it("batches unique cache keys and preserves positions across hits, duplicates an
   expect(openMeteoForecastBatch).toHaveBeenCalledWith([{ ...b, index: 1 }]);
 });
 
+async function fullForecast(place: { lat: number; lon: number }) {
+  const weather = await mockWeatherProvider.getForecast(place);
+  const hourly = Array.from({ length: 168 }, (_, i) => ({
+    ...weather.hourly![0]!,
+    time: `${weather.daily[Math.floor(i / 24)]!.date}T${String(i % 24).padStart(2, "0")}:00`,
+  }));
+  return { ...weather, hourly, provider: "open-meteo" as const };
+}
+
 it("refreshes before expiry without losing the previous good forecast on failure", async () => {
   const p = { lat: 62, lon: 22 };
-  const weather = await mockWeatherProvider.getForecast(p);
-  jest.mocked(openMeteoForecastBatch).mockResolvedValueOnce([{ ...weather, provider: "open-meteo" }]);
+  const weather = await fullForecast(p);
+  jest.mocked(openMeteoForecastBatch).mockResolvedValueOnce([weather]);
   await fetchWeatherBatch([p], "en", "refresh");
   expect(writeWeatherCache).toHaveBeenCalledTimes(1);
   jest.mocked(openMeteoForecastBatch).mockRejectedValueOnce(new Error("offline"));
@@ -155,16 +164,24 @@ it("refreshes before expiry without losing the previous good forecast on failure
 
 it("keeps the previous forecast when a refresh returns incomplete data", async () => {
   const p = { lat: 63, lon: 23 };
-  const weather = { ...await mockWeatherProvider.getForecast(p), provider: "open-meteo" as const };
+  const weather = await fullForecast(p);
   jest.mocked(openMeteoForecastBatch).mockResolvedValueOnce([weather]);
   await fetchWeatherBatch([p], "en", "refresh");
 
-  for (const partial of [{ daily: [] }, { daily: weather.daily.slice(1) }, { hourly: [] }]) {
+  for (const partial of [
+    { daily: [] },
+    { daily: weather.daily.slice(1) },
+    { hourly: [] },
+    { hourly: weather.hourly.slice(0, 1) },
+    { hourly: weather.hourly.slice(0, 167) },
+  ]) {
     jest.mocked(openMeteoForecastBatch).mockResolvedValueOnce([{ ...weather, ...partial }]);
     expect(await fetchWeatherBatch([p], "en", "refresh")).toEqual([null]);
   }
 
   expect(writeWeatherCache).toHaveBeenCalledTimes(1);
-  expect((await fetchWeatherBatch([p]))[0]?.daily).toHaveLength(16);
+  const [cached] = await fetchWeatherBatch([p]);
+  expect(cached?.daily).toHaveLength(16);
+  expect(cached?.hourly).toHaveLength(168);
   expect(readWeatherCacheBatch).not.toHaveBeenCalled();
 });

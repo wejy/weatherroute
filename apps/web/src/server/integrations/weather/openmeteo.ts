@@ -9,7 +9,7 @@ import {
   conditionFromCode,
   uvLabel,
 } from "@/server/integrations/mocks/data";
-import { FORECAST_DAYS, type WeatherProvider } from "./types";
+import { FORECAST_DAYS, FORECAST_HOURS, type WeatherProvider } from "./types";
 import { weekdayShort } from "@/lib/dates";
 import { recordUsageEvent } from "@/server/dal/usage";
 import { USAGE_TYPES } from "@/server/dal/usage-types";
@@ -178,7 +178,7 @@ function forecastParams(
       "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,uv_index_max,cloud_cover_mean,sunshine_duration,precipitation_hours,wind_speed_10m_max",
     timezone: "auto",
     forecast_days: String(FORECAST_DAYS),
-    forecast_hours: "168",
+    forecast_hours: String(FORECAST_HOURS),
   });
   if (hasOpenMeteoCommercial()) {
     params.set("apikey", env.openMeteoApiKey);

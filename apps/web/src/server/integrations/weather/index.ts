@@ -15,7 +15,7 @@ import {
   writeWeatherCache,
   weatherGridKey,
 } from "@/server/dal/weather-cache";
-import { FORECAST_DAYS } from "./types";
+import { FORECAST_DAYS, FORECAST_HOURS } from "./types";
 import { mockWeatherProvider } from "./mock";
 import { openMeteoForecastBatch, openMeteoProvider } from "./openmeteo";
 
@@ -162,7 +162,10 @@ export async function fetchWeatherBatch(
       const w = batch[j] ?? null;
       // A partial response may help a live search, but must not replace a
       // complete cached trip during a scheduled refresh.
-      if (mode === "refresh" && (!w || !usable(w) || w.daily.length < FORECAST_DAYS)) {
+      if (
+        mode === "refresh" &&
+        (!w || !usable(w) || w.daily.length < FORECAST_DAYS || (w.hourly?.length ?? 0) < FORECAST_HOURS)
+      ) {
         continue;
       }
       if (w) {
