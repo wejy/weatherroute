@@ -409,11 +409,6 @@ export async function getRouteWeather(
           weather: forecasts[wi] ?? null,
         };
       });
-      if (samples.some((sample) => !sample.weather)) {
-        // A manual selection must never silently change corridors.
-        if (meta.route.alternativeIndex === manualAlt) throw new WeatherUnavailableError();
-        continue;
-      }
       const best = findBestDeparture(samples, meta.durationHours, {
         startHour: opts?.departureStartHour ?? null,
         endHour: opts?.departureEndHour ?? null,
@@ -421,6 +416,11 @@ export async function getRouteWeather(
         endDate: dateWindow.endDate,
         timeZone: samples[0]?.weather?.timezone,
       });
+      if (!best) {
+        // A manual selection must never silently change corridors.
+        if (meta.route.alternativeIndex === manualAlt) throw new WeatherUnavailableError();
+        continue;
+      }
       let rainSum = 0;
       for (const sample of samples) {
         const eta = addHoursToLocalKey(
@@ -428,6 +428,7 @@ export async function getRouteWeather(
           sample.t * meta.durationHours,
         );
         const slot = lookupHourly(sample.weather, normalizeHourKey(eta));
+        if (!slot) throw new WeatherUnavailableError();
         rainSum += slot.precipitationProbability;
       }
       const avgRainProbability =
@@ -552,6 +553,7 @@ export async function getRouteWeather(
     endDate: dateWindow.endDate,
     timeZone: samples[0]?.weather?.timezone,
   });
+  if (!best) throw new WeatherUnavailableError();
   const clock = formatClock(best.departureTime, locale);
 
   const destinationSample =
@@ -573,6 +575,7 @@ export async function getRouteWeather(
       sample.t * durationHours,
     );
     const slot = lookupHourly(sample.weather, normalizeHourKey(etaKey));
+    if (!slot) throw new WeatherUnavailableError();
     const etaClock = formatClock(etaKey, locale);
     const roleLabel =
       sample.role === "start"

@@ -194,7 +194,7 @@ describe("findBestDeparture departure window", () => {
       endDate: FIXTURE_DAY,
       timeZone: "UTC",
     });
-    const h = hourOfLocalKey(best.departureTime);
+    const h = hourOfLocalKey(best!.departureTime);
     expect(h).toBeGreaterThanOrEqual(8);
     expect(h).toBeLessThanOrEqual(15);
     expect(h).toBe(12);
@@ -208,7 +208,7 @@ describe("findBestDeparture departure window", () => {
       endDate: FIXTURE_DAY,
       timeZone: "UTC",
     });
-    const h = hourOfLocalKey(best.departureTime);
+    const h = hourOfLocalKey(best!.departureTime);
     expect(h).toBeGreaterThanOrEqual(8);
     expect(h).toBe(12);
   });
@@ -221,7 +221,7 @@ describe("findBestDeparture departure window", () => {
       endDate: FIXTURE_DAY,
       timeZone: "UTC",
     });
-    const h = hourOfLocalKey(best.departureTime);
+    const h = hourOfLocalKey(best!.departureTime);
     expect(h).toBeLessThanOrEqual(15);
     expect(h).toBe(6);
   });
@@ -234,10 +234,10 @@ describe("findBestDeparture departure window", () => {
       endDate: FIXTURE_DAY,
       timeZone: "UTC",
     });
-    expect(hourOfLocalKey(best.departureTime)).toBe(6);
+    expect(hourOfLocalKey(best!.departureTime)).toBe(6);
   });
 
-  it("does not throw when window filters out all future hours", () => {
+  it("finds a departure inside a late evening window", () => {
     const best = findBestDeparture(sampleWithHourly({}), 1, {
       startHour: 22,
       endHour: 23,
@@ -246,6 +246,6 @@ describe("findBestDeparture departure window", () => {
       timeZone: "UTC",
       horizonHours: 24,
     });
-    expect(best.departureTime).toBeTruthy();
+    expect(hourOfLocalKey(best!.departureTime)).toBeGreaterThanOrEqual(22);
   });
 });

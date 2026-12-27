@@ -1,6 +1,5 @@
 import type {
   HourlyForecastDto,
-  WeatherCondition,
   WeatherDto,
 } from "@/lib/types";
 import { hourInDepartureWindow } from "@/lib/departure";
@@ -72,55 +71,27 @@ export function hourOfLocalKey(time: string): number {
   return m ? Number(m[1]) : 12;
 }
 
-function dailyFallback(weather: WeatherDto | null, atKey: string): {
-  precipitationProbability: number;
-  precipitationMm?: number;
-  temperatureC: number;
-  condition: WeatherCondition;
-  conditionLabel: string;
-} {
-  const date = atKey.slice(0, 10);
-  const day =
-    weather?.daily.find((d) => d.date === date) ?? weather?.daily[0];
-  return {
-    precipitationProbability:
-      day?.precipitationProbability ??
-      weather?.current.precipitationProbability ??
-      25,
-    precipitationMm:
-      day?.precipitationMm != null
-        ? Math.round((day.precipitationMm / 8) * 10) / 10
-        : undefined,
-    temperatureC:
-      day != null
-        ? Math.round((day.tempMaxC + day.tempMinC) / 2)
-        : (weather?.current.temperatureC ?? 15),
-    condition: day?.condition ?? weather?.current.condition ?? "cloudy",
-    conditionLabel:
-      day?.conditionLabel ?? weather?.current.conditionLabel ?? "Cloudy",
-  };
-}
-
+/** Never borrow a different day's forecast when a trip runs past coverage. */
 export function lookupHourly(
   weather: WeatherDto | null,
   atKey: string,
-): HourlyForecastDto {
+): HourlyForecastDto | null {
   const key = normalizeHourKey(atKey);
-  const hourly = weather?.hourly;
-  if (hourly?.length) {
-    const exact = hourly.find((h) => normalizeHourKey(h.time) === key);
-    if (exact) return exact;
-    // Outside hourly coverage the last slot may be several days stale.
-  }
-  const fb = dailyFallback(weather, key);
+  const exact = weather?.hourly?.find((h) => normalizeHourKey(h.time) === key);
+  if (exact) return exact;
+
+  const day = weather?.daily.find((d) => d.date === key.slice(0, 10));
+  if (!day) return null;
   return {
     time: key,
-    temperatureC: fb.temperatureC,
-    precipitationProbability: fb.precipitationProbability,
-    precipitationMm: fb.precipitationMm,
-    cloudCover: weather?.current.cloudCover ?? 40,
-    condition: fb.condition,
-    conditionLabel: fb.conditionLabel,
+    temperatureC: Math.round((day.tempMaxC + day.tempMinC) / 2),
+    precipitationProbability: day.precipitationProbability,
+    precipitationMm: day.precipitationMm == null
+      ? undefined
+      : Math.round((day.precipitationMm / 8) * 10) / 10,
+    cloudCover: day.cloudCover,
+    condition: day.condition,
+    conditionLabel: day.conditionLabel,
   };
 }
 
@@ -132,7 +103,7 @@ export function scoreDeparture(
   samples: CorridorSample[],
   departureTime: string,
   durationHours: number,
-): CorridorScore {
+): CorridorScore | null {
   let maxRain = 0;
   let wettestName = samples[0]?.name ?? "";
 
@@ -140,6 +111,7 @@ export function scoreDeparture(
     const eta = addHoursToLocalKey(departureTime, sample.t * durationHours);
     // Hourly forecast is hour-grained; display ETA keeps minutes separately.
     const slot = lookupHourly(sample.weather, normalizeHourKey(eta));
+    if (!slot) return null;
     if (slot.precipitationProbability >= maxRain) {
       maxRain = slot.precipitationProbability;
       wettestName = sample.name;
@@ -178,7 +150,7 @@ export function findBestDeparture(
     startDate?: string | null;
     endDate?: string | null;
   },
-): CorridorScore {
+): CorridorScore | null {
   const timeZone =
     opts?.timeZone ??
     samples[0]?.weather?.timezone ??
@@ -241,6 +213,7 @@ export function findBestDeparture(
 
   for (const c of candidates) {
     const scored = scoreDeparture(samples, c.time, durationHours);
+    if (!scored) continue;
     const hour = hourOfLocalKey(scored.departureTime);
     const rank = scored.dryness * 10 + daytimeBonus(hour);
     if (rank > bestRank) {
@@ -249,14 +222,7 @@ export function findBestDeparture(
     }
   }
 
-  return (
-    best ??
-    scoreDeparture(
-      samples,
-      candidates[0]?.time ?? nowHour,
-      durationHours,
-    )
-  );
+  return best;
 }
 
 function daysBetween(start: string, end: string): number {
