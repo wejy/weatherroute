@@ -1,5 +1,6 @@
 import type { Map as MapboxMap } from "mapbox-gl";
 
+const pendingSync = new WeakMap<MapboxMap, () => void>();
 const LANG_CACHE = Symbol("solviaxMapboxLangKey");
 
 /** Mapbox Streets label language from app locale. */
@@ -67,6 +68,7 @@ export function syncMapboxBasemapLocale({
   basemapStyle,
   onReady,
 }: SyncMapboxBasemapLocaleOptions): void {
+  pendingSync.delete(map);
   const lang = mapboxLanguageCode(locale);
   const cacheKey = `${basemapStyle}:${lang}`;
   const cached = (map as MapboxMap & { [LANG_CACHE]?: string })[LANG_CACHE];
@@ -83,9 +85,14 @@ export function syncMapboxBasemapLocale({
   };
 
   if (!map.isStyleLoaded()) {
-    map.once("style.load", () =>
-      syncMapboxBasemapLocale({ map, locale, basemapStyle, onReady }),
-    );
+    // style.load can fire before sources are ready and never fire again.
+    // Recheck on render, ignoring superseded styles and locale changes.
+    const retry = () => {
+      if (pendingSync.get(map) !== retry) return;
+      syncMapboxBasemapLocale({ map, locale, basemapStyle, onReady });
+    };
+    pendingSync.set(map, retry);
+    map.once("render", retry);
     return;
   }
 
@@ -93,6 +100,7 @@ export function syncMapboxBasemapLocale({
 }
 
 export function clearMapboxBasemapLocaleCache(map: MapboxMap): void {
+  pendingSync.delete(map);
   delete (map as MapboxMap & { [LANG_CACHE]?: string })[LANG_CACHE];
 }
 

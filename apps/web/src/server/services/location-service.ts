@@ -1,5 +1,8 @@
 import "server-only";
 
+import { RoutingUnavailableError, WeatherUnavailableError } from "@/lib/weather-errors";
+
+import { env } from "@/lib/env";
 import { createModuleLogger } from "@/lib/logger";
 import {
   getMapboxRoutes,
@@ -84,6 +87,7 @@ async function nameMidpoint(
 ): Promise<string> {
   try {
     const place = await reverseGeocode(lat, lon);
+    if (place.id.startsWith("coord-")) return fallback;
     const candidate = place.name?.trim();
     if (candidate && !reserved.has(candidate.toLowerCase())) {
       return candidate;
@@ -190,7 +194,7 @@ async function resolveEndpoint(
 
   const searched = (await searchPlaces(query, { limit: 1, mode: "precise" }))[0];
   if (!searched) {
-    throw new Error(`Could not resolve place: ${query}`);
+    throw new RoutingUnavailableError();
   }
 
   if (isLinkableDestinationId(searched.id)) return searched;
@@ -222,12 +226,6 @@ function sampleFractions(durationHours: number, distanceKm: number): number[] {
     return [0, 0.5, 1];
   }
   return [0, 1];
-}
-
-/** Coarser samples when comparing several Mapbox alternatives. */
-function compareFractions(durationHours: number, distanceKm: number): number[] {
-  if (durationHours >= 2 || distanceKm >= 120) return [0, 0.33, 0.66, 1];
-  return [0, 0.5, 1];
 }
 
 function pointsAlongRoute(
@@ -335,11 +333,15 @@ export async function getRouteWeather(
     directionsCode = result.code;
   } catch (error) {
     log.warn({ err: error }, `[route] Mapbox directions (${mode}) failed`);
+    throw new RoutingUnavailableError();
   }
 
   const isUnreachable =
     candidates.length === 0 &&
     (directionsCode === "NoRoute" || directionsCode === "NoSegment");
+  if (!candidates.length && !isUnreachable && !env.useMocks) {
+    throw new RoutingUnavailableError();
+  }
   const routingStatus = isUnreachable
     ? ("unreachable" as const)
     : candidates.length > 0
@@ -347,7 +349,7 @@ export async function getRouteWeather(
       : undefined;
 
   let routed: MapboxRoute | null = candidates[0] ?? null;
-  const alternativesCompared = candidates.length;
+  let selectedSamples: CorridorSample[] | undefined;
   let weatherRouteSelected = false;
   let minutesVsFastest: number | null = null;
   let alternativeSummaries: RouteAlternativeDto[] = [];
@@ -358,7 +360,9 @@ export async function getRouteWeather(
     const routeMeta = candidates.map((route, routeIdx) => {
       const durationMinutes = durationMinutesFromSeconds(route.durationSeconds);
       const durationHours = durationMinutes / 60;
-      const fractions = compareFractions(durationHours, route.distanceKm);
+      const fractions = sampleFractions(durationHours, route.distanceKm);
+      // Even short alternatives need a midpoint to distinguish their forecasts.
+      if (fractions.length === 2) fractions.splice(1, 0, 0.5);
       const points = pointsAlongRoute(from, to, route.geometry, fractions);
       for (const p of points) {
         allPoints.push({ ...p, routeIdx });
@@ -384,6 +388,7 @@ export async function getRouteWeather(
 
     const scored: Array<{
       route: MapboxRoute;
+      samples: CorridorSample[];
       dryness: number;
       avgRainProbability: number;
       durationMinutes: number;
@@ -411,6 +416,11 @@ export async function getRouteWeather(
         endDate: dateWindow.endDate,
         timeZone: samples[0]?.weather?.timezone,
       });
+      if (!best) {
+        // A manual selection must never silently change corridors.
+        if (meta.route.alternativeIndex === manualAlt) throw new WeatherUnavailableError();
+        continue;
+      }
       let rainSum = 0;
       for (const sample of samples) {
         const eta = addHoursToLocalKey(
@@ -418,18 +428,21 @@ export async function getRouteWeather(
           sample.t * meta.durationHours,
         );
         const slot = lookupHourly(sample.weather, normalizeHourKey(eta));
+        if (!slot) throw new WeatherUnavailableError();
         rainSum += slot.precipitationProbability;
       }
       const avgRainProbability =
         samples.length > 0 ? Math.round(rainSum / samples.length) : 0;
       scored.push({
         route: meta.route,
+        samples,
         dryness: best.dryness,
         avgRainProbability,
         durationMinutes: meta.durationMinutes,
       });
     }
 
+    if (!scored.length) throw new WeatherUnavailableError();
     const fastest = [...scored].sort(
       (a, b) => a.durationMinutes - b.durationMinutes,
     )[0]!;
@@ -441,29 +454,13 @@ export async function getRouteWeather(
     )[0]!;
 
     const manual = scored.find((s) => s.route.alternativeIndex === manualAlt);
-    if (manual) {
-      routed = manual.route;
-      minutesVsFastest =
-        manual.durationMinutes > fastest.durationMinutes
-          ? manual.durationMinutes - fastest.durationMinutes
-          : 0;
-      weatherRouteSelected =
-        manual.route.alternativeIndex !== fastest.route.alternativeIndex;
-    } else if (prefer === "weather") {
-      routed = driest.route;
-      minutesVsFastest =
-        driest.durationMinutes > fastest.durationMinutes
-          ? driest.durationMinutes - fastest.durationMinutes
-          : 0;
-      weatherRouteSelected =
-        driest.route.alternativeIndex !== fastest.route.alternativeIndex;
-    } else {
-      routed = fastest.route;
-      weatherRouteSelected = false;
-      minutesVsFastest = 0;
-    }
-
-    const selectedIndex = routed?.alternativeIndex ?? 0;
+    if (manualAlt != null && !manual) throw new RoutingUnavailableError();
+    const selected = manual ?? (prefer === "weather" ? driest : fastest);
+    routed = selected.route;
+    selectedSamples = selected.samples;
+    minutesVsFastest = selected.durationMinutes - fastest.durationMinutes;
+    weatherRouteSelected = selected !== fastest;
+    const selectedIndex = routed.alternativeIndex;
     alternativeSummaries = scored.map((s) => ({
       index: s.route.alternativeIndex,
       distanceKm: s.route.distanceKm,
@@ -493,7 +490,7 @@ export async function getRouteWeather(
   const fractions = isUnreachable
     ? [0, 1]
     : sampleFractions(durationHours, distanceKm);
-  const points = pointsAlongRoute(
+  const points = selectedSamples ?? pointsAlongRoute(
     from,
     to,
     isUnreachable ? undefined : routed?.geometry,
@@ -530,7 +527,11 @@ export async function getRouteWeather(
     name: midNames[i]!,
   }));
 
-  const forecasts = await fetchWeatherBatch(weatherPlaces, locale);
+  // Reuse the exact forecasts used for comparison, including the selected route's endpoints.
+  const forecasts = selectedSamples
+    ? selectedSamples.map((sample) => sample.weather)
+    : await fetchWeatherBatch(weatherPlaces, locale);
+  if (forecasts.includes(null)) throw new WeatherUnavailableError();
 
   const samples: CorridorSample[] = points.map((p, i) => {
     const isStart = i === 0;
@@ -552,6 +553,7 @@ export async function getRouteWeather(
     endDate: dateWindow.endDate,
     timeZone: samples[0]?.weather?.timezone,
   });
+  if (!best) throw new WeatherUnavailableError();
   const clock = formatClock(best.departureTime, locale);
 
   const destinationSample =
@@ -573,6 +575,7 @@ export async function getRouteWeather(
       sample.t * durationHours,
     );
     const slot = lookupHourly(sample.weather, normalizeHourKey(etaKey));
+    if (!slot) throw new WeatherUnavailableError();
     const etaClock = formatClock(etaKey, locale);
     const roleLabel =
       sample.role === "start"
@@ -695,7 +698,7 @@ export async function getRouteWeather(
     windowPeakRainProbability,
     waypoints,
     prefer,
-    alternativesCompared: isUnreachable ? 0 : alternativesCompared,
+    alternativesCompared: alternativeSummaries.length,
     weatherRouteSelected: isUnreachable ? false : weatherRouteSelected,
     minutesVsFastest: isUnreachable ? null : minutesVsFastest,
     alternatives:

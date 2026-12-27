@@ -88,7 +88,7 @@ function corsHeaders(origin: string | null): Record<string, string> | null {
  * Ensure anonymous freemium cookie exists.
  * Cookie writes are illegal in Server Components — do them here instead.
  */
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
   const isApi = pathname.startsWith("/api/");
   const origin = request.headers.get("origin");

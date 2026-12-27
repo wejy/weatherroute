@@ -1,5 +1,7 @@
 import "server-only";
 
+import { WeatherUnavailableError } from "@/lib/weather-errors";
+
 import type {
   DestinationDto,
   DiscoverResultDto,
@@ -369,6 +371,11 @@ export async function discoverDestinations(
   ];
 
   const weatherBatch = await fetchWeatherBatch(weatherInputs, locale);
+  // A cached origin alone cannot satisfy a search for nearby destinations.
+  const firstRequired = candidates.length ? 1 : 0;
+  if (!weatherBatch.some((forecast, i) => i >= firstRequired && forecast)) {
+    throw new WeatherUnavailableError();
+  }
   const originWeather = weatherBatch[0] ?? null;
   const candidateWeather = weatherBatch.slice(1);
 
@@ -458,17 +465,14 @@ export async function discoverDestinations(
   });
 
   const mapMarkers: MapMarkerDto[] = [
-    {
+    ...(originWeather ? [{
       id: `origin-${origin.id}`,
       name: origin.name,
       lat: origin.lat,
       lon: origin.lon,
-      temperatureC:
-        originWeather?.current.temperatureC ??
-        destinationsWithImages[0]?.current.temperatureC ??
-        18,
-      condition: originWeather?.current.condition ?? "partly_cloudy",
-    },
+      temperatureC: originWeather.current.temperatureC,
+      condition: originWeather.current.condition,
+    }] : []),
     ...destinationsWithImages.map((d, index) => ({
       id: d.id,
       name: d.name,

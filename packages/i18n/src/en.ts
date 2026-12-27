@@ -141,6 +141,7 @@ const en = {
     updating: "Updating…",
   },
   location: {
+    coordinates: "Selected location",
     detecting: "Detecting your location…",
     detectingCoarse: "Estimating your region…",
     placeholder: "City, address, or place…",
@@ -724,6 +725,7 @@ const en = {
     genericBody:
       "We hit an unexpected problem loading this page. You can try again or return home.",
     unavailableTitle: "Service temporarily unavailable",
+    forecastUnavailable: "We couldn’t load the forecast. Please try again in a moment.",
     unavailableBody:
       "Solviax.app can’t reach its servers right now. This is usually brief — please try again in a moment.",
     retry: "Try again",
@@ -998,6 +1000,7 @@ const en = {
     errorGeneric: "Something went wrong. Check your connection and API URL.",
     serviceUnavailable:
       "Solviax.app is temporarily unavailable. Please try again in a moment.",
+    cachedResults: "Showing your last saved results. They may be outdated.",
     offlineCachedBanner:
       "You’re offline or the network is weak. Showing your last Discover results (may be outdated).",
     offlineNoCache:

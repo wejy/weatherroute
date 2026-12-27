@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { WEATHER_UNAVAILABLE } from "@/lib/weather-errors";
 import { ErrorRecovery } from "@/components/errors/error-recovery";
 
 function looksUnavailable(error: Error): boolean {
@@ -31,7 +32,9 @@ export default function AppError({
     console.error("[app-error]", error.digest ?? error.name);
   }, [error]);
 
-  const kind = looksUnavailable(error) ? "unavailable" : "generic";
+  const kind = error.digest === WEATHER_UNAVAILABLE
+    ? "weather"
+    : looksUnavailable(error) ? "unavailable" : "generic";
 
   return <ErrorRecovery reset={reset} kind={kind} />;
 }

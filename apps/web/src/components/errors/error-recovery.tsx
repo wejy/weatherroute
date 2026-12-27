@@ -11,17 +11,19 @@ export function ErrorRecovery({
   kind = "generic",
 }: {
   reset: () => void;
-  kind?: "generic" | "unavailable";
+  kind?: "generic" | "unavailable" | "weather";
 }) {
   const { t } = useI18n();
   const title =
-    kind === "unavailable"
+    kind !== "generic"
       ? t("errors.unavailableTitle")
       : t("errors.genericTitle");
   const body =
-    kind === "unavailable"
-      ? t("errors.unavailableBody")
-      : t("errors.genericBody");
+    kind === "weather"
+      ? t("errors.forecastUnavailable")
+      : kind === "unavailable"
+        ? t("errors.unavailableBody")
+        : t("errors.genericBody");
 
   return (
     <main

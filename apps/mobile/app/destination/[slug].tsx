@@ -11,7 +11,7 @@ import {
 import { Image } from "expo-image";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { useI18n } from "@/lib/i18n";
-import { apiGet } from "@/lib/api";
+import { ApiError, apiGet } from "@/lib/api";
 import type { AppColors } from "@/constants/Colors";
 import { useColors } from "@/lib/theme";
 import type { WeatherDto } from "@/lib/types";
@@ -97,8 +97,12 @@ export default function DestinationScreen() {
         endDate: endDate || startDate || undefined,
       });
       setWeather(data);
-    } catch {
-      setError(t("mobile.errorGeneric"));
+    } catch (error) {
+      setError(
+        error instanceof ApiError && error.isServiceUnavailable
+          ? error.isForecastUnavailable ? t("errors.forecastUnavailable") : t("mobile.serviceUnavailable")
+          : t("mobile.errorGeneric"),
+      );
       setWeather(null);
     } finally {
       setLoading(false);

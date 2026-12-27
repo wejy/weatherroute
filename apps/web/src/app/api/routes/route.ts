@@ -1,3 +1,4 @@
+import { withForecastQuota } from "@/server/dal/forecast-quota";
 import { NextRequest, NextResponse } from "next/server";
 import { routeQuerySchema } from "@/lib/validation/schemas";
 import { rateLimit } from "@/lib/rate-limit";
@@ -26,17 +27,40 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const gate = await gateRouteAccess({
-      consume: true,
-      clientKey: ip,
-      meta: {
-        from: parsed.data.from,
-        to: parsed.data.to,
-        mode: parsed.data.mode,
-        path: "/api/routes",
-      },
+    const departure = await resolveRouteDepartureWindow({
+      startHour: parsed.data.departureStartHour,
+      endHour: parsed.data.departureEndHour,
+      earliestHour: parsed.data.earliestHour,
     });
-    if (gate.paywalled) {
+    const { gate, result: route } = await withForecastQuota(
+      gateRouteAccess,
+      {
+        consume: true,
+        clientKey: ip,
+        meta: {
+          from: parsed.data.from,
+          to: parsed.data.to,
+          mode: parsed.data.mode,
+          path: "/api/routes",
+        },
+      },
+      () => getRouteWeather(parsed.data.from, parsed.data.to, {
+        fromLat: parsed.data.fromLat,
+        fromLon: parsed.data.fromLon,
+        toLat: parsed.data.toLat,
+        toLon: parsed.data.toLon,
+        mode: parsed.data.mode,
+        prefer: parsed.data.prefer,
+        altIndex: parsed.data.alt,
+        datePreset: parsed.data.datePreset,
+        startDate: parsed.data.startDate,
+        endDate: parsed.data.endDate,
+        locale: parsed.data.lang,
+        departureStartHour: departure.startHour,
+        departureEndHour: departure.endHour,
+      }),
+    );
+    if (!route) {
       log.warn(
         {
           from: parsed.data.from,
@@ -56,26 +80,6 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const departure = await resolveRouteDepartureWindow({
-      startHour: parsed.data.departureStartHour,
-      endHour: parsed.data.departureEndHour,
-      earliestHour: parsed.data.earliestHour,
-    });
-    const route = await getRouteWeather(parsed.data.from, parsed.data.to, {
-      fromLat: parsed.data.fromLat,
-      fromLon: parsed.data.fromLon,
-      toLat: parsed.data.toLat,
-      toLon: parsed.data.toLon,
-      mode: parsed.data.mode,
-      prefer: parsed.data.prefer,
-      altIndex: parsed.data.alt,
-      datePreset: parsed.data.datePreset,
-      startDate: parsed.data.startDate,
-      endDate: parsed.data.endDate,
-      locale: parsed.data.lang,
-      departureStartHour: departure.startHour,
-      departureEndHour: departure.endHour,
-    });
     log.info(
       {
         mode: parsed.data.mode,

@@ -1,4 +1,4 @@
-import { buildContentSecurityPolicy, sha256Base64 } from "@/middleware";
+import { buildContentSecurityPolicy, sha256Base64 } from "@/proxy";
 import { THEME_BOOT_SCRIPT } from "@/lib/theme";
 import { CONSENT_MODE_DEFAULT_SCRIPT } from "@/lib/consent";
 

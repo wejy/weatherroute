@@ -212,6 +212,7 @@ export function MapboxWeatherMap({
     return () => {
       map.off("click", onMapClick);
       map.off("style.load", onStyleLoad);
+      clearMapboxBasemapLocaleCache(map);
       markersRef.current.forEach((m) => m.remove());
       markersRef.current = [];
       safeRemoveMap(map);

@@ -47,6 +47,7 @@ export async function openMeteoSearchPlaces(
   url.searchParams.set("format", "json");
 
   const res = await fetch(url.toString(), {
+    signal: AbortSignal.timeout(5000),
     next: { revalidate: 3600 },
     headers: { Accept: "application/json" },
   });

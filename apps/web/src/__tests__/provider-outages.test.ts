@@ -1,0 +1,125 @@
+import { withApiLog } from "@/lib/api-log";
+import { readPlaceExtras } from "@/server/dal/place-extras";
+import { readWeatherCache, writeWeatherCache } from "@/server/dal/weather-cache";
+import { placeholderImageFor } from "@/server/integrations/places/candidates";
+import { resolveDestinationImageUrl } from "@/server/services/place-images";
+import { fetchWeather, fetchWeatherBatch } from "@/server/integrations/weather";
+import { openMeteoForecastBatch, openMeteoProvider } from "@/server/integrations/weather/openmeteo";
+import { reverseGeocode, searchPlaces } from "@/server/integrations/mapbox";
+import { WeatherUnavailableError } from "@/lib/weather-errors";
+
+jest.mock("@/lib/logger", () => ({
+  createModuleLogger: () => ({
+    warn: jest.fn(),
+    error: jest.fn(),
+    child: () => ({ info: jest.fn(), error: jest.fn() }),
+  }),
+}));
+jest.mock("@/lib/env", () => ({
+  env: { useMockWeather: false, mapboxToken: "test" },
+  hasMapbox: () => true,
+}));
+jest.mock("@/server/dal/place-extras");
+jest.mock("@/server/dal/weather-cache", () => ({
+  readWeatherCache: jest.fn(),
+  writeWeatherCache: jest.fn(),
+  weatherGridKey: (lat: number, lon: number) => [lat, lon].join(","),
+}));
+jest.mock("@/server/integrations/weather/openmeteo", () => ({
+  openMeteoProvider: { getForecast: jest.fn() },
+  openMeteoForecastBatch: jest.fn(),
+}));
+
+const place = { id: "tallinn", name: "Tallinn", placeName: "Tallinn", lat: 59.4, lon: 24.7 };
+
+afterEach(() => {
+  jest.restoreAllMocks();
+});
+
+it("renders a placeholder when the image cache loses its connection", async () => {
+  jest.mocked(readPlaceExtras).mockRejectedValueOnce(
+    new Error("Failed query", { cause: { code: "CONNECT_TIMEOUT" } }),
+  );
+  await expect(resolveDestinationImageUrl(place)).resolves.toBe(placeholderImageFor(place.id));
+});
+
+it("does not hide schema errors as cache misses", async () => {
+  jest.mocked(readPlaceExtras).mockRejectedValueOnce(new Error("missing column"));
+  await expect(resolveDestinationImageUrl(place)).rejects.toThrow("missing column");
+});
+
+it("ignores simulated cached forecasts and never invents live weather", async () => {
+  jest.mocked(readWeatherCache).mockResolvedValueOnce(
+    { provider: "yr.no" } as NonNullable<Awaited<ReturnType<typeof readWeatherCache>>>,
+  );
+  jest.mocked(openMeteoProvider.getForecast).mockRejectedValueOnce(new Error("offline"));
+  await expect(fetchWeather(place)).rejects.toBeInstanceOf(WeatherUnavailableError);
+  expect(writeWeatherCache).not.toHaveBeenCalled();
+});
+
+it("does not fan out a failed batch into individual provider requests", async () => {
+  jest.mocked(openMeteoForecastBatch).mockRejectedValueOnce(new Error("offline"));
+  await expect(fetchWeatherBatch([place, { lat: 60, lon: 25 }])).resolves.toEqual([null, null]);
+  expect(openMeteoProvider.getForecast).not.toHaveBeenCalled();
+  expect(writeWeatherCache).not.toHaveBeenCalled();
+});
+
+it("bounds both geocoders and avoids repeating the failed precise request", async () => {
+  const request = jest.spyOn(global, "fetch").mockRejectedValue(new Error("timeout"));
+  await expect(searchPlaces("Helsinki")).resolves.toEqual([]);
+  expect(request).toHaveBeenCalledTimes(2);
+  expect(request.mock.calls[0][0]).toContain("api.mapbox.com");
+  expect(request.mock.calls[1][0]).toContain("geocoding-api.open-meteo.com");
+  for (const [, init] of request.mock.calls) {
+    expect(init?.signal).toBeInstanceOf(AbortSignal);
+  }
+});
+
+it("returns a retryable 503 with the request ID for missing live forecasts", async () => {
+  const request = new Request("http://localhost/api/weather", {
+    headers: { "x-request-id": "forecast-test" },
+  });
+  const response = await withApiLog(request, "weather", async () => {
+    throw new WeatherUnavailableError();
+  });
+  expect(response.status).toBe(503);
+  expect(response.headers.get("x-request-id")).toBe("forecast-test");
+  expect(await response.json()).toMatchObject({
+    error: "SERVICE_UNAVAILABLE",
+    reason: "WEATHER_UNAVAILABLE",
+    requestId: "forecast-test",
+  });
+});
+
+it("retries a precise timeout only once after the secondary provider misses", async () => {
+  const request = jest.spyOn(global, "fetch")
+    .mockRejectedValueOnce(new DOMException("timeout", "TimeoutError"))
+    .mockResolvedValueOnce(Response.json({ results: [] }))
+    .mockRejectedValueOnce(new DOMException("timeout", "TimeoutError"));
+  await expect(searchPlaces("Helsinki")).resolves.toEqual([]);
+  expect(request).toHaveBeenCalledTimes(3);
+  expect(request.mock.calls[2][0]).toBe(request.mock.calls[0][0]);
+});
+
+it("keeps GPS coordinates and never caches a failed reverse lookup as a city", async () => {
+  const request = jest.spyOn(global, "fetch").mockRejectedValue(new Error("offline"));
+  await expect(reverseGeocode(64, 26, "fi")).resolves.toMatchObject({
+    lat: 64, lon: 26, name: "Valittu sijainti",
+  });
+  await reverseGeocode(64, 26, "fi");
+  expect(request).toHaveBeenCalledTimes(4);
+});
+
+it("rejects mock memory entries when switching to live weather", async () => {
+  const { env } = await import("@/lib/env");
+  const input = { lat: 60.21, lon: 24.91 };
+  try {
+    Object.assign(env, { useMockWeather: true });
+    expect((await fetchWeather(input)).provider).toBe("mock");
+  } finally {
+    Object.assign(env, { useMockWeather: false });
+  }
+  jest.mocked(openMeteoProvider.getForecast).mockRejectedValueOnce(new Error("offline"));
+  await expect(fetchWeather(input)).rejects.toBeInstanceOf(WeatherUnavailableError);
+  expect(writeWeatherCache).not.toHaveBeenCalled();
+});

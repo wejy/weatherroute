@@ -142,6 +142,7 @@ const fi = {
     updating: "Päivitetään…",
   },
   location: {
+    coordinates: "Valittu sijainti",
     detecting: "Paikannetaan…",
     detectingCoarse: "Arvioidaan aluetta…",
     placeholder: "Kaupunki, osoite tai paikka…",
@@ -729,6 +730,7 @@ const fi = {
     genericBody:
       "Sivun latauksessa tapahtui odottamaton virhe. Voit yrittää uudelleen tai palata alkuun.",
     unavailableTitle: "Palvelu tilapäisesti poissa käytöstä",
+    forecastUnavailable: "Sääennustetta ei voitu ladata. Yritä hetken kuluttua uudelleen.",
     unavailableBody:
       "Solviax.app ei juuri nyt tavoita palvelimiaan. Häiriö on yleensä lyhyt — yritä hetken kuluttua uudelleen.",
     retry: "Yritä uudelleen",
@@ -1007,6 +1009,7 @@ const fi = {
     errorGeneric: "Jokin meni pieleen. Tarkista yhteys ja API-osoite.",
     serviceUnavailable:
       "Solviax.app on tilapäisesti poissa käytöstä. Yritä hetken kuluttua uudelleen.",
+    cachedResults: "Näytetään viimeksi tallennetut tulokset. Ne voivat olla vanhentuneita.",
     offlineCachedBanner:
       "Olet offline-tilassa tai verkko on heikko. Näytetään viimeisin Löydä-tulos (voi olla vanhentunut).",
     offlineNoCache:

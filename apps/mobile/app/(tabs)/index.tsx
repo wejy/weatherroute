@@ -204,14 +204,18 @@ export default function DiscoverScreen() {
           setError(null);
         } else {
           log.warn({ err: e, origin: place.name }, "discover failed");
-          const isOffline =
-            (e instanceof Error && e.message === "NETWORK") ||
-            (e instanceof ApiError && e.isServiceUnavailable);
-          const cached = isOffline ? await loadLastDiscoverCached() : null;
+          const isOffline = e instanceof Error && e.message === "NETWORK";
+          const unavailable = e instanceof ApiError && e.isServiceUnavailable;
+          const serviceMessage = e instanceof ApiError && e.isForecastUnavailable
+            ? t("errors.forecastUnavailable")
+            : t("mobile.serviceUnavailable");
+          const cached = isOffline || unavailable ? await loadLastDiscoverCached() : null;
           if (cached?.result?.destinations?.length) {
             setResult(cached.result);
             setShowingCached(true);
-            setError(t("mobile.offlineCachedBanner"));
+            setError(isOffline
+              ? t("mobile.offlineCachedBanner")
+              : `${serviceMessage} ${t("mobile.cachedResults")}`);
           } else {
             setResult(null);
             setShowingCached(false);
@@ -220,7 +224,7 @@ export default function DiscoverScreen() {
                 ? t("mobile.apiMissing")
                 : isOffline
                   ? t("mobile.offlineNoCache")
-                  : t("mobile.errorGeneric");
+                  : unavailable ? serviceMessage : t("mobile.errorGeneric");
             setError(message);
           }
         }

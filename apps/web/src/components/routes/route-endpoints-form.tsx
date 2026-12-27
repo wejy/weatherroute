@@ -102,11 +102,20 @@ export function RouteEndpointsForm({
   const [when, setWhen] = useState<DateWindow>(initialWhen);
   const showToHighlight = highlightEmptyTo && !to && !toText.trim();
 
+  // Coordinates are usable immediately. A later catalog lookup may add a link
+  // but must never overwrite a newer selection or a cleared field.
+  function selectEndpoint(place: PlaceDto | null, setPlace: typeof setFrom) {
+    setError(null);
+    setPlace(place);
+    if (!place || isLinkableDestinationId(place.id)) return;
+    void resolveSelectedPlace(place).then((resolved) => {
+      setPlace((current) => current === place ? resolved : current);
+    });
+  }
+
   async function resolveSelectedPlace(
-    place: PlaceDto | null,
-  ): Promise<PlaceDto | null> {
-    if (!place) return null;
-    if (isLinkableDestinationId(place.id)) return place;
+    place: PlaceDto,
+  ): Promise<PlaceDto> {
 
     const params = new URLSearchParams({
       lat: String(place.lat),
@@ -287,10 +296,7 @@ export function RouteEndpointsForm({
               setFromText(next);
               setError(null);
             }}
-            onPlaceSelect={(place) => {
-              setError(null);
-              void resolveSelectedPlace(place).then(setFrom);
-            }}
+            onPlaceSelect={(place) => selectEndpoint(place, setFrom)}
             autoDetect={false}
             labelledBy={fromLabelId}
             inputId="route-from"
@@ -333,9 +339,7 @@ export function RouteEndpointsForm({
             id="route-to"
             value={toText}
             onChange={setToText}
-            onPlaceSelect={(place) => {
-              void resolveSelectedPlace(place).then(setTo);
-            }}
+            onPlaceSelect={(place) => selectEndpoint(place, setTo)}
             placeholder={t("routes.toPlaceholder")}
             ariaLabelledBy={toLabelId}
             proximity={from ? { lat: from.lat, lon: from.lon } : null}

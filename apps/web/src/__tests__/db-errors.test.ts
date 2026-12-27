@@ -1,4 +1,4 @@
-import { isDatabaseUnavailableError } from "@/lib/db-errors";
+import { isDatabaseUnavailableError, retryDisconnectedRead } from "@/lib/db-errors";
 
 describe("isDatabaseUnavailableError", () => {
   it("detects ECONNREFUSED", () => {
@@ -29,5 +29,27 @@ describe("isDatabaseUnavailableError", () => {
     expect(isDatabaseUnavailableError(new Error("Rate limit exceeded"))).toBe(
       false,
     );
+  });
+});
+
+describe("retryDisconnectedRead", () => {
+  const dropped = new Error("query failed", { cause: { code: "ECONNRESET" } });
+
+  it("reconnects once when a pooled read loses its connection", async () => {
+    const read = jest.fn().mockRejectedValueOnce(dropped).mockResolvedValue("row");
+    await expect(retryDisconnectedRead(read)).resolves.toBe("row");
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
+  it("propagates a repeated failure", async () => {
+    const read = jest.fn().mockRejectedValue(dropped);
+    await expect(retryDisconnectedRead(read)).rejects.toBe(dropped);
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(["CONNECT_TIMEOUT", "23505"])("does not retry %s", async (code) => {
+    const read = jest.fn().mockRejectedValue({ code });
+    await expect(retryDisconnectedRead(read)).rejects.toEqual({ code });
+    expect(read).toHaveBeenCalledTimes(1);
   });
 });
