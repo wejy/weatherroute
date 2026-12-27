@@ -1,4 +1,4 @@
-import { lookupHourly } from "@/server/services/route-corridor";
+import { findBestDeparture, lookupHourly } from "@/server/services/route-corridor";
 import { getRouteWeather } from "@/server/services/location-service";
 import { getMapboxRoutes, searchPlaces, reverseGeocode, type MapboxRoute } from "@/server/integrations/mapbox";
 import { fetchWeatherBatch } from "@/server/integrations/weather";
@@ -62,5 +62,21 @@ test("a later trip uses its own daily forecast beyond hourly coverage", async ()
   const weather = await mockWeatherProvider.getForecast({ lat: 60, lon: 24 });
   const day = weather.daily[9]!;
   day.precipitationProbability = 87;
-  expect(lookupHourly(weather, `${day.date}T10:00`).precipitationProbability).toBe(87);
+  expect(lookupHourly(weather, `${day.date}T10:00`)?.precipitationProbability).toBe(87);
+});
+
+test("a missing ETA day excludes only departures that need it", async () => {
+  const weather = await mockWeatherProvider.getForecast({ lat: 60, lon: 24 });
+  const date = weather.daily.at(-1)!.date;
+  const samples = [{ name: "End", role: "destination" as const, lat: 60, lon: 24, t: 1, weather }];
+  const window = { startDate: date, endDate: date, startHour: 22, endHour: 23 };
+  expect(findBestDeparture(samples, 1, window)?.departureTime).toBe(`${date}T22:00`);
+  expect(findBestDeparture(samples, 2, window)).toBeNull();
+});
+
+test("a route outside forecast coverage fails instead of using day one", async () => {
+  const weather = await mockWeatherProvider.getForecast({ lat: 60, lon: 24 });
+  jest.mocked(fetchWeatherBatch).mockImplementationOnce(async (places) => places.map(() => weather));
+  await expect(getRouteWeather("Start", "End", { startDate: "2099-01-01" }))
+    .rejects.toBeInstanceOf(WeatherUnavailableError);
 });
