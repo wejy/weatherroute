@@ -24,7 +24,7 @@
   },
   "dependencies": {
     "@auth/drizzle-adapter": "^1.11.3",
-    "@next/third-parties": "^16.3.1",
+    "@next/third-parties": "16.5.3",
     "@solviax/i18n": "*",
     "@solviax/logger": "*",
     "clsx": "^2.1.1",
@@ -32,7 +32,7 @@
     "lucide-react": "^1.27.0",
     "mapbox-gl": "^3.28.1",
     "nanoid": "^6.0.0",
-    "next": "16.2.12",
+    "next": "16.5.3",
     "next-auth": "^5.0.0-beta.32",
     "node-cron": "^4.6.0",
     "postgres": "^3.4.9",
@@ -40,10 +40,10 @@
     "react-dom": "19.2.8",
     "recharts": "^3.10.1",
     "server-only": "^0.0.1",
-    "sharp": "^0.35.3",
+    "sharp": "^0.35.6",
     "stripe": "^18.5.0",
     "tailwind-merge": "^3.6.0",
-    "zod": "^4.4.3"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@playwright/test": "^1.62.0",
@@ -58,7 +58,7 @@
     "dotenv": "^17.4.2",
     "drizzle-kit": "^0.31.10",
     "eslint": "9.39.5",
-    "eslint-config-next": "16.2.12",
+    "eslint-config-next": "16.5.3",
     "jest": "^30.4.2",
     "tailwindcss": "^4.3.3",
     "ts-jest": "^29.4.12",
