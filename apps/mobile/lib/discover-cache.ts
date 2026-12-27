@@ -7,14 +7,17 @@ const LEGACY_KEY = "wt_last_discover";
 
 export type CachedDiscover = {
   savedAt: string;
+  automaticOrigin?: boolean;
   result: DiscoverResultDto;
 };
 
 export async function saveLastDiscover(
   result: DiscoverResultDto,
+  automaticOrigin = false,
 ): Promise<void> {
   const payload: CachedDiscover = {
     savedAt: new Date().toISOString(),
+    automaticOrigin,
     result,
   };
   await AsyncStorage.setItem(LAST_DISCOVER_KEY, JSON.stringify(payload));

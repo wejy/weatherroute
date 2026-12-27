@@ -120,18 +120,6 @@ export default function DiscoverScreen() {
   ]);
 
   useEffect(() => {
-    void loadLastDiscoverCached().then((cached) => {
-      if (!cached?.result?.destinations?.length) return;
-      setResult((prev) => prev ?? cached.result);
-      // Restore last origin for convenience; don't show offline banner until a failed fetch
-      setSelectedPlace((prev) => prev ?? cached.result.origin ?? null);
-      if (cached.result.origin?.placeName) {
-        setOriginQuery((q) => q || cached.result.origin.placeName);
-      }
-    });
-  }, []);
-
-  useEffect(() => {
     setDateWindow((prev) =>
       resolveDateWindow({
         preset: prev.preset,
@@ -188,7 +176,7 @@ export default function DiscoverScreen() {
         setQuota(null);
         setShowingCached(false);
         setFiltersDirty(false);
-        void saveLastDiscover(data);
+        void saveLastDiscover(data, place.id?.startsWith("coarse-"));
         log.info(
           {
             origin: place.name,
@@ -266,7 +254,7 @@ export default function DiscoverScreen() {
     [goal, isPro, runDiscover],
   );
 
-  const locateCoarse = useCallback(async () => {
+  const locateCoarse = useCallback(async (restore = false) => {
     if (!apiReady) {
       setError(t("mobile.apiMissing"));
       return;
@@ -275,6 +263,18 @@ export default function DiscoverScreen() {
     setLocatingMode("coarse");
     setError(null);
     try {
+      if (restore) {
+        const cached = await loadLastDiscoverCached().catch(() => null);
+        const origin = cached?.result?.origin;
+        if (cached?.result?.destinations?.length) setResult(cached.result);
+        if (origin && !cached.automaticOrigin && origin.id !== "pending" &&
+            typeof origin.placeName === "string" && origin.placeName.trim() &&
+            Number.isFinite(origin.lat) && Math.abs(origin.lat) <= 90 &&
+            Number.isFinite(origin.lon) && Math.abs(origin.lon) <= 180) {
+          await applyPlace(origin);
+          return;
+        }
+      }
       const coarse = await detectCoarsePlace();
       setCoarseHint(true);
       await applyPlace(coarse.place, {
@@ -318,7 +318,7 @@ export default function DiscoverScreen() {
   useEffect(() => {
     if (!apiReady || autoStarted.current) return;
     autoStarted.current = true;
-    void locateCoarse();
+    void locateCoarse(true);
   }, [apiReady, locateCoarse]);
 
   function selectPlace(place: PlaceDto) {
@@ -386,8 +386,9 @@ export default function DiscoverScreen() {
         <RefreshControl
           refreshing={loading}
           onRefresh={() => {
+            if (locating) return;
             if (selectedPlace) void runDiscover(selectedPlace, goal);
-            else void locateCoarse();
+            else if (!originQuery.trim()) void locateCoarse();
           }}
           tintColor={colors.primary}
         />

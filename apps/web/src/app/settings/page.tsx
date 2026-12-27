@@ -1,3 +1,4 @@
+import { SignOutForm } from "@/components/auth/sign-out-form";
 import Link from "next/link";
 import { TopNav, BottomNav } from "@/components/layout/top-nav";
 import { getCurrentUser } from "@/server/auth/session";
@@ -131,14 +132,14 @@ export default async function SettingsPage({
                     </p>
                   ) : null}
                 </div>
-                <form action={settingsSignOutAction}>
+                <SignOutForm action={settingsSignOutAction}>
                   <button
                     type="submit"
                     className="rounded-lg border border-outline-variant px-4 py-2.5 text-sm font-semibold text-on-surface-variant hover:bg-surface-container"
                   >
                     {t("login.signOut")}
                   </button>
-                </form>
+                </SignOutForm>
               </div>
             ) : (
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
