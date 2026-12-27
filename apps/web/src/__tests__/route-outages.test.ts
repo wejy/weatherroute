@@ -80,3 +80,24 @@ test("a route outside forecast coverage fails instead of using day one", async (
   await expect(getRouteWeather("Start", "End", { startDate: "2099-01-01" }))
     .rejects.toBeInstanceOf(WeatherUnavailableError);
 });
+
+test("short routes keep the rainy midpoint in the selected trip score", async () => {
+  const weather = await mockWeatherProvider.getForecast({ lat: 60, lon: 24 });
+  jest.mocked(getMapboxRoutes).mockResolvedValueOnce({
+    code: "Ok",
+    routes: [0, 1].map((i) => ({ ...route(i), durationSeconds: 1200, distanceKm: 15 })),
+  });
+  jest.mocked(fetchWeatherBatch).mockImplementationOnce(async (places) =>
+    places.map(({ lat }) => ({
+      ...weather,
+      hourly: [],
+      daily: weather.daily.map((day) => ({
+        ...day, precipitationProbability: lat === 60 || lat === 61 ? 0 : 90,
+      })),
+    })),
+  );
+  const trip = await getRouteWeather("Start", "End", { altIndex: 0 });
+  expect(trip.waypoints).toHaveLength(3);
+  expect(trip.alternatives?.find((a) => a.selected)?.dryness).toBe(10);
+  expect(trip.dryTripGuarantee).toBe(10);
+});
