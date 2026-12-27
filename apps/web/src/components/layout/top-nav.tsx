@@ -26,7 +26,7 @@ function NavLinks({
     >
       {links.map((link) => {
         const preserve =
-          link.href === "/" || link.href === "/map" || link.href === "/routes";
+          link.href === "/" || link.href === "/map" || link.href === "/routes" || link.href === "/pro";
         const className = cn(
           "relative py-1 text-xl font-semibold transition-colors after:absolute after:bottom-0 after:left-0 after:h-0.5 after:w-full after:origin-left after:scale-x-0 after:bg-primary after:transition-transform hover:after:scale-x-100",
           active === link.href

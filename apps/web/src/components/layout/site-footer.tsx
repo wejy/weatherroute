@@ -13,7 +13,7 @@ const FOOTER_LINKS = [
   { href: "/routes", labelKey: "nav.routes" as const, preserve: true },
   { href: "/trips", labelKey: "nav.trips" as const, preserve: false },
   { href: "/about", labelKey: "nav.about" as const, preserve: false },
-  { href: "/pro", labelKey: "nav.subscription" as const, preserve: false },
+  { href: "/pro", labelKey: "nav.subscription" as const, preserve: true },
   { href: "/settings", labelKey: "nav.sideSettings" as const, preserve: true },
 ] as const;
 

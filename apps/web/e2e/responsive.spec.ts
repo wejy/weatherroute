@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { seedDemoSessionCookie } from "./helpers/auth";
+import { clearDemoSessionCookie, seedDemoSessionCookie } from "./helpers/auth";
 import { seedConsentCookie } from "./helpers/consent";
 
 /** Viewport width buckets used for responsive assertions. */
@@ -91,23 +91,47 @@ test.describe("responsive chrome", () => {
     await expect(page.getByTestId("route-endpoints-form")).toBeVisible();
   });
 
-  test("saving country settings preserves the Discover search", async ({ page, context, baseURL }) => {
-    await seedDemoSessionCookie(context, baseURL!);
-    const trip = new URLSearchParams({
-      origin: "Kempele", lat: "64.91", lon: "25.5", weatherGoal: "dry",
-      distance: "neighborhood", datePreset: "weekend",
+  const trip = new URLSearchParams({
+    origin: "Kempele", lat: "64.91", lon: "25.5", weatherGoal: "dry",
+    distance: "neighborhood", datePreset: "weekend",
+  });
+  const hasTrip = (url: URL) => Array.from(trip).every(([key, value]) => url.searchParams.get(key) === value);
+
+  const returnsToSettings = (url: URL) => {
+    const next = new URL(url.searchParams.get("next") ?? "/", url);
+    return url.pathname === "/login" && next.pathname === "/settings" && hasTrip(next) && !next.searchParams.has("saved");
+  };
+
+  for (const field of ["sameCountryOnly", "display"]) {
+    test(`saving ${field} settings preserves the Discover search`, async ({ page, context, baseURL }) => {
+      await seedDemoSessionCookie(context, baseURL!);
+      await page.goto("/?" + trip);
+      await page.getByTestId("nav-account").click();
+      const control = page.locator(`[name="${field}"]`);
+      if (field === "display") await control.selectOption("10");
+      else await control.check();
+      await page.locator("form").filter({ has: control }).getByRole("button").click();
+      await expect(page).toHaveURL(url => url.searchParams.get("saved") === "1" && hasTrip(url));
+      if (field === "display") await expect(control).toHaveValue("10");
+      await page.getByTestId("site-brand").first().click();
+      await expect(page).toHaveURL(url => url.pathname === "/" && !url.searchParams.has("saved") && hasTrip(url));
+      await expect(page.locator("#origin-location-input")).toHaveValue("Kempele");
     });
-    await page.goto("/?" + trip);
-    await page.getByTestId("nav-account").click();
-    const country = page.locator('input[name="sameCountryOnly"]');
-    await country.check();
-    await page.locator('form').filter({ has: country }).getByRole("button").click();
-    await expect(page).toHaveURL(url => url.searchParams.get("saved") === "1");
-    await page.getByTestId("site-brand").first().click();
-    await expect(page).toHaveURL(url => url.pathname === "/" &&
-      !url.searchParams.has("saved") &&
-      Array.from(trip).every(([key, value]) => url.searchParams.get(key) === value));
-    await expect(page.locator("#origin-location-input")).toHaveValue("Kempele");
+  }
+
+  test("Settings keeps the trip through sign-in, Pro and session expiry", async ({ page, context, baseURL }) => {
+    await page.goto("/settings?" + trip + "&saved=1");
+    await page.locator('main a[href^="/login?next="]').first().click();
+    await expect(page).toHaveURL(returnsToSettings);
+    await page.locator("main form button[type=submit]").first().click();
+    await expect(page).toHaveURL(url => url.pathname === "/settings" && hasTrip(url));
+    await page.locator('main a[href^="/pro?"]').first().click();
+    await expect(page).toHaveURL(url => url.pathname === "/pro" && hasTrip(url));
+    await page.locator('main a[href^="/settings?"]').first().click();
+    await expect(page).toHaveURL(url => url.pathname === "/settings" && hasTrip(url));
+    await clearDemoSessionCookie(context, baseURL!);
+    await page.locator("form").filter({ has: page.locator('select[name="display"]') }).getByRole("button").click();
+    await expect(page).toHaveURL(returnsToSettings);
   });
 
   test("discover query params survive map navigation", async ({ page }) => {

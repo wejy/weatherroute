@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { DISCOVER_PARAM_KEYS, pickParams, withQuery } from "@/lib/discover-query";
 import { TopNav, BottomNav } from "@/components/layout/top-nav";
 import {
   AdminActivityChart,
@@ -44,6 +45,7 @@ export default async function AdminPage({
   const locale = await getLocale();
   const t = createTranslator(getDictionary(locale));
   const raw = await searchParams;
+  const trip = pickParams(raw, DISCOVER_PARAM_KEYS);
   const from = param(raw.from);
   const to = param(raw.to);
   const stats = await getAdminStats({ from, to });
@@ -133,6 +135,9 @@ export default async function AdminPage({
           method="get"
           className="mt-8 flex flex-wrap items-end gap-3 rounded-2xl border border-outline-variant/25 bg-surface-container-lowest p-4"
         >
+          {Object.entries(trip).map(([name, value]) => (
+            <input key={name} type="hidden" name={name} value={value} />
+          ))}
           <label className="text-sm font-medium text-on-surface">
             {t("admin.from")}
             <input
@@ -374,7 +379,7 @@ export default async function AdminPage({
 
         <p className="mt-10 text-sm text-on-surface-variant">
           <Link
-            href="/settings"
+            href={withQuery("/settings", trip)}
             className="text-primary underline-offset-2 hover:underline"
           >
             {t("admin.backToSettings")}

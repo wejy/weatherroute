@@ -64,7 +64,7 @@ export async function SideNav({
             href: "/pro",
             label: t("nav.subscription"),
             icon: "workspace_premium",
-            preserve: false,
+            preserve: true,
           } satisfies SideNavMenuItem,
         ]
       : []),

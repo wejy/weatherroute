@@ -1,4 +1,4 @@
-import { DISCOVER_PARAM_KEYS, pickParams } from "@/lib/discover-query";
+import { DISCOVER_PARAM_KEYS, pickParams, tripLoginHref, withQuery } from "@/lib/discover-query";
 import Link from "next/link";
 import { TopNav, BottomNav } from "@/components/layout/top-nav";
 import { getCurrentUser } from "@/server/auth/session";
@@ -125,7 +125,7 @@ export default async function SettingsPage({
                   {isAdmin ? (
                     <p className="mt-3">
                       <Link
-                        href="/admin"
+                        href={withQuery("/admin", trip)}
                         className="text-sm font-semibold text-primary underline-offset-2 hover:underline"
                       >
                         {t("settings.adminLink")}
@@ -146,7 +146,7 @@ export default async function SettingsPage({
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-on-surface-variant">{t("settings.notSignedIn")}</p>
                 <Link
-                  href="/login?next=/settings"
+                  href={tripLoginHref("/settings", trip)}
                   className="inline-flex justify-center rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary"
                 >
                   {t("login.title")}
@@ -352,7 +352,7 @@ export default async function SettingsPage({
             ) : null}
             <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
               <Link
-                href="/pro"
+                href={withQuery("/pro", trip)}
                 className="inline-flex items-center justify-center rounded-lg bg-secondary px-4 py-3 text-sm font-semibold text-on-secondary"
               >
                 {t("settings.subscriptionCta")}

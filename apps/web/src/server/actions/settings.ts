@@ -1,6 +1,6 @@
 "use server";
 
-import { DISCOVER_PARAM_KEYS, pickParams, withQuery } from "@/lib/discover-query";
+import { DISCOVER_PARAM_KEYS, pickParams, tripLoginHref, withQuery } from "@/lib/discover-query";
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -21,7 +21,7 @@ export async function saveDiscoverDisplayAction(
 ) {
   const user = await getCurrentUser();
   if (!user) {
-    redirect("/login?next=/settings");
+    redirect(tripLoginHref("/settings", trip));
   }
 
   const raw = Number(formData.get("display"));
@@ -57,7 +57,7 @@ export async function saveSameCountryOnlyAction(
 ) {
   const user = await getCurrentUser();
   if (!user) {
-    redirect("/login?next=/settings");
+    redirect(tripLoginHref("/settings", trip));
   }
 
   const enabled = formData.get("sameCountryOnly") === "on";

@@ -18,7 +18,7 @@ export const DISCOVER_PARAM_KEYS = [
 export const LOCATION_PARAM_KEYS = ["origin", "lat", "lon"] as const;
 
 /** Paths that should carry the full discover filter query. */
-export const DISCOVER_NAV_PATHS = new Set(["/", "/map", "/settings"]);
+export const DISCOVER_NAV_PATHS = new Set(["/", "/map", "/settings", "/pro"]);
 
 type ParamSource =
   | URLSearchParams
@@ -152,6 +152,11 @@ export function markerNavHrefs(
   };
 }
 
+export function tripLoginHref(path: "/settings" | "/pro", source: ParamSource): string {
+  const next = withQuery(path, pickParams(source, DISCOVER_PARAM_KEYS));
+  return withQuery("/login", { next });
+}
+
 /** Routes URL: `from` defaults to manual origin name when set. */
 export function routesHref(opts: {
   from?: string;
@@ -226,6 +231,11 @@ export function preserveDiscoverHref(
         ? current.get("fromLon")?.trim() || undefined
         : firstValue(current.fromLon);
     if (fromLon) discover.lon = fromLon;
+  }
+
+  if (base === "/login") {
+    const next = hrefParams.get("next");
+    if (next === "/settings" || next === "/pro") return tripLoginHref(next, current);
   }
 
   if (DISCOVER_NAV_PATHS.has(base)) {

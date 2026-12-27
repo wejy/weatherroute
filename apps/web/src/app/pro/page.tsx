@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { DISCOVER_PARAM_KEYS, pickParams, tripLoginHref, withQuery } from "@/lib/discover-query";
 import { TopNav, BottomNav } from "@/components/layout/top-nav";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { getDictionary, getLocale } from "@/i18n/get-dictionary";
@@ -64,6 +65,7 @@ export default async function ProMarketingPage({
   const billing = await getBillingEntitlement(user?.id ?? null);
   const stripeReady = isStripeBillingConfigured();
   const raw = await searchParams;
+  const trip = pickParams(raw, DISCOVER_PARAM_KEYS);
   const checkout = typeof raw.checkout === "string" ? raw.checkout : "";
   const isPro = billing.tier === "pro";
 
@@ -283,6 +285,7 @@ export default async function ProMarketingPage({
               </p>
             ) : (
               <CheckoutButton
+                trip={trip}
                 plan="one_time"
                 label={t("pro.buyOneTime")}
                 signedIn={Boolean(user)}
@@ -323,6 +326,7 @@ export default async function ProMarketingPage({
               </p>
             ) : (
               <CheckoutButton
+                trip={trip}
                 plan="monthly"
                 label={t("pro.buyMonthly")}
                 signedIn={Boolean(user)}
@@ -364,6 +368,7 @@ export default async function ProMarketingPage({
               </p>
             ) : (
               <CheckoutButton
+                trip={trip}
                 plan="yearly"
                 label={t("pro.buyYearly")}
                 signedIn={Boolean(user)}
@@ -467,13 +472,13 @@ export default async function ProMarketingPage({
               />
             ) : null}
             <Link
-              href="/settings"
+              href={withQuery("/settings", trip)}
               className="inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-outline-variant px-4 py-3 text-center text-sm font-semibold text-on-surface-variant transition-colors hover:border-primary/40 hover:text-primary sm:w-auto"
             >
               {t("pro.ctaSettings")}
             </Link>
             <Link
-              href="/"
+              href={withQuery("/", trip)}
               className="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-primary px-4 py-3 text-center text-sm font-semibold text-on-primary sm:w-auto"
             >
               {t("pro.ctaDiscover")}
@@ -518,6 +523,7 @@ function PlanCell({
 }
 
 function CheckoutButton({
+  trip,
   plan,
   label,
   signedIn,
@@ -526,6 +532,7 @@ function CheckoutButton({
   unavailableLabel,
   primary,
 }: {
+  trip: Record<string, string>;
   plan: "one_time" | "monthly" | "yearly";
   label: string;
   signedIn: boolean;
@@ -541,7 +548,7 @@ function CheckoutButton({
   if (!signedIn) {
     return (
       <Link
-        href={`/login?next=${encodeURIComponent("/pro")}`}
+        href={tripLoginHref("/pro", trip)}
         className={`mt-5 ${className}`}
       >
         {signInLabel}
@@ -561,7 +568,7 @@ function CheckoutButton({
     );
   }
   return (
-    <form action={startCheckoutAction} className="mt-5">
+    <form action={startCheckoutAction.bind(null, trip)} className="mt-5">
       <input type="hidden" name="plan" value={plan} />
       <button type="submit" className={className}>
         {label}
