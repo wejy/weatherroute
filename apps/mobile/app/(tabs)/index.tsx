@@ -792,7 +792,7 @@ export default function DiscoverScreen() {
               accessibilityRole="button"
               accessibilityLabel={t(`ranking.${result.weatherGoal}`)}
               onPress={() =>
-                Alert.alert(t("home.bestWeather"), t(`ranking.${result.weatherGoal}`))
+                Alert.alert(t(`search.goals.${result.weatherGoal}`), t(`ranking.${result.weatherGoal}`))
               }
             >
               <FontAwesome name="question-circle-o" size={16} color={colors.secondary} />

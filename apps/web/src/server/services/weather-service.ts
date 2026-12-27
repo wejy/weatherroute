@@ -17,6 +17,9 @@ import type {
 import { DEFAULT_TRAVEL_MODE } from "@/lib/types";
 import type { DiscoverQuery } from "@/lib/validation/schemas";
 import {
+  addDays,
+  parseDateKey,
+  toDateKey,
   listDateKeys,
   resolveDateWindow,
   weekdayShort,
@@ -59,21 +62,14 @@ export function pickDaysForWindow(
   startDate: string,
   endDate: string,
 ): DailyForecastDto[] {
-  const keys = new Set(listDateKeys(startDate, endDate));
-  let days = daily.filter((d) => keys.has(d.date));
-
-  if (days.length === 0) {
-    // Timezone / date-key mismatch — fall back to nearest days by index.
-    const startIdx = daily.findIndex((d) => d.date >= startDate);
-    const count = Math.max(1, listDateKeys(startDate, endDate).length);
-    if (startIdx >= 0) {
-      days = daily.slice(startIdx, startIdx + count);
-    } else {
-      days = daily.slice(0, count);
-    }
-  }
-
-  return days;
+  // Local forecast horizons can start or end one calendar day away.
+  // Shift only at the boundary, never fill internal gaps or wrap to day one.
+  const shift = (key: string, offset: number) => toDateKey(addDays(parseDateKey(key), offset));
+  let offset = 0;
+  if (daily[0]?.date === shift(startDate, 1)) offset = 1;
+  else if (daily.at(-1)?.date === shift(endDate, -1)) offset = -1;
+  const keys = new Set(listDateKeys(shift(startDate, offset), shift(endDate, offset)));
+  return daily.filter((day) => keys.has(day.date));
 }
 
 /** Peak + average rain risk for a travel window (shared by destinations + routes). */
@@ -326,16 +322,15 @@ export async function discoverDestinations(
   const originWeather = weatherBatch[0] ?? null;
   const candidateWeather = weatherBatch.slice(1);
 
-  const tripDates = listDateKeys(dateWindow.startDate, dateWindow.endDate);
+  const tripLength = listDateKeys(dateWindow.startDate, dateWindow.endDate).length;
   const seenDestKeys = new Set<string>();
   const destinations: DestinationDto[] = candidates
     .flatMap((city, i) => {
       const weather = candidateWeather[i];
       if (!weather) return [];
       // Compare only complete trips. A partial weekend can look artificially dry.
-      const days = weather.daily.filter((day) => tripDates.includes(day.date));
-      if (!days.length || days.length !== tripDates.length) return [];
-      if (days.some((day, index) => day.date !== tripDates[index])) return [];
+      const days = pickDaysForWindow(weather.daily, dateWindow.startDate, dateWindow.endDate);
+      if (!days.length || days.length !== tripLength) return [];
       const catalog = catalogById.get(city.id);
       const forecast = summarizePeriod(weather, dateWindow);
       // Always use a multi-day series for sparkline (trip window alone may be 1 day).
@@ -400,8 +395,6 @@ export async function discoverDestinations(
       return [dest];
     })
     .slice(0, limits.display);
-
-  if (candidates.length && !destinations.length) throw new WeatherUnavailableError();
 
   const destinationsWithImages = await enrichDestinationImages(destinations, {
     locale,

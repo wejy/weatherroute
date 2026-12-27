@@ -1,3 +1,4 @@
+import { formatSunshine } from "@solviax/i18n";
 import { useCallback, useEffect, useState, useMemo } from "react";
 import {
   ActivityIndicator,
@@ -204,6 +205,9 @@ export default function DestinationScreen() {
                 <Text style={styles.dayLabel}>{day.dayLabel}</Text>
                 <Text style={styles.dayCond}>
                   {translateCondition(day.condition)}
+                  {day.sunshineHours != null && (
+                    <Text style={styles.dayChance}>{'\n'}{formatSunshine(t, day.sunshineHours)}</Text>
+                  )}
                 </Text>
                 <Text style={styles.dayTemp}>
                   {Math.round(day.tempMinC)}–{Math.round(day.tempMaxC)}°

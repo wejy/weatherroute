@@ -36,3 +36,23 @@ test("available destinations survive without attributing their weather to the or
   expect(result.mapMarkers.map((marker) => marker.id)).toEqual(["espoo"]);
   expect(result.originCurrent).toBeUndefined();
 });
+
+test("ranking and display use the same local day across a timezone boundary", async () => {
+  const weather = await mockWeatherProvider.getForecast({ lat: 60, lon: 24 });
+  const today = weather.daily.shift()!;
+  const tomorrow = weather.daily[0]!;
+  jest.mocked(fetchWeatherBatch).mockResolvedValueOnce([null, weather]);
+  const result = await discoverDestinations({ ...query, datePreset: "custom",
+    startDate: today.date, endDate: today.date, weatherGoal: "sun" });
+  expect(result.destinations[0]?.forecast.sunshineHours).toBe(tomorrow.sunshineHours);
+});
+
+test("incomplete dates do not masquerade as either a dry weekend or a provider outage", async () => {
+  const weather = await mockWeatherProvider.getForecast({ lat: 60, lon: 24 });
+  const startDate = weather.daily[0]!.date;
+  const endDate = weather.daily[2]!.date;
+  weather.daily.splice(1, 1);
+  jest.mocked(fetchWeatherBatch).mockResolvedValueOnce([null, weather]);
+  const result = await discoverDestinations({ ...query, datePreset: "custom", startDate, endDate });
+  expect(result.destinations).toEqual([]);
+});

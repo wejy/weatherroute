@@ -190,6 +190,7 @@ export interface WeatherDto {
     cloudCover: number;
   };
   daily: Array<{
+    sunshineHours?: number;
     date: string;
     dayLabel: string;
     tempMaxC: number;
