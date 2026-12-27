@@ -7,7 +7,6 @@ import { formatDistanceKm } from "@/lib/distance";
 import { destinationHref, markerNavHrefs } from "@/lib/discover-query";
 import { MapMarkerPopup } from "@/components/map/map-marker-popup";
 import { useI18n } from "@/components/i18n/locale-provider";
-import { prefetchWikipediaForMarkers } from "@/lib/wikipedia-client";
 import { rankedMarkerLabel } from "@/lib/map-marker-chrome";
 
 /** Project lat/lon into map % coords relative to origin + radius circle. */
@@ -85,24 +84,6 @@ export function MockMap({
     mq.addEventListener("change", sync);
     return () => mq.removeEventListener("change", sync);
   }, []);
-
-  useEffect(() => {
-    const places = markers
-      .filter((m) => !m.id.startsWith("origin-"))
-      .map((m) => ({
-        name: m.name,
-        lat: m.lat,
-        lon: m.lon,
-        placeId: m.id,
-      }));
-    if (places.length === 0) return;
-    const ac = new AbortController();
-    prefetchWikipediaForMarkers(places, locale === "fi" ? "fi" : "en", {
-      staggerMs: 220,
-      signal: ac.signal,
-    });
-    return () => ac.abort();
-  }, [markers, locale]);
 
   return (
     <div

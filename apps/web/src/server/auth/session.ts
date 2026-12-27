@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 
 import { createModuleLogger } from "@/lib/logger";
 import { cookies, headers } from "next/headers";
@@ -43,7 +44,7 @@ async function userFromMobileHeader(): Promise<UserDto | null> {
   }
 }
 
-export async function getCurrentUser(): Promise<UserDto | null> {
+export const getCurrentUser = cache(async function getCurrentUser(): Promise<UserDto | null> {
   const fromHeader = await userFromMobileHeader();
   if (fromHeader) return fromHeader;
 
@@ -73,7 +74,7 @@ export async function getCurrentUser(): Promise<UserDto | null> {
     log.warn({ err: error }, "[auth] getCurrentUser failed");
     return null;
   }
-}
+});
 
 export async function requireUser(): Promise<UserDto> {
   const user = await getCurrentUser();

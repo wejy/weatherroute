@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/components/i18n/locale-provider";
@@ -33,6 +33,8 @@ export function WeatherFilters({
   compact?: boolean;
 }) {
   const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const [goal, setGoal] = useOptimistic(active);
   const searchParams = useSearchParams();
   const { t } = useI18n();
   const mapAnchorRef = useRef<HTMLSpanElement>(null);
@@ -70,7 +72,10 @@ export function WeatherFilters({
     params.set("weatherGoal", value);
     const qs = params.toString();
     const href = `${basePath}${qs ? `?${qs}` : ""}`;
-    router.push(href, { scroll: false });
+    startTransition(() => {
+      setGoal(value);
+      router.push(href, { scroll: false });
+    });
     if (basePath === "/") {
       // Prefer explicit scroll over embedding #hash in router.push (App Router
       // can drop the search string when only the hash changes on `/`).
@@ -87,6 +92,7 @@ export function WeatherFilters({
     <>
       <div
         data-testid="weather-filters"
+        aria-busy={pending}
         className={cn(
           "relative z-30 flex flex-wrap gap-2",
           compact ? "justify-start" : "mb-10 justify-center gap-3",
@@ -94,7 +100,7 @@ export function WeatherFilters({
         )}
       >
         {FILTERS.map((f) => {
-          const isActive = active === f.value;
+          const isActive = goal === f.value;
           return (
             <button
               key={f.value}
@@ -115,6 +121,7 @@ export function WeatherFilters({
                   "material-symbols-outlined",
                   compact ? "text-base" : "text-xl",
                   isActive && "fill-icon",
+                  pending && isActive && "motion-safe:animate-spin",
                   !isActive && f.value === "best" && "text-primary",
                   !isActive && f.value === "sun" && "text-amber-500",
                   !isActive && f.value === "dry" && "text-secondary",
@@ -124,7 +131,7 @@ export function WeatherFilters({
                 )}
                 aria-hidden="true"
               >
-                {f.icon}
+                {pending && isActive ? "progress_activity" : f.icon}
               </span>
               <span>{t(`filters.${f.key}`)}</span>
             </button>

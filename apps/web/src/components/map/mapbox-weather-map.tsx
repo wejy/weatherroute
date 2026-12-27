@@ -13,7 +13,6 @@ import { MapMarkerPopup } from "@/components/map/map-marker-popup";
 import { useI18n } from "@/components/i18n/locale-provider";
 import { useResolvedTheme } from "@/components/theme/theme-provider";
 import { mapboxDarkBasemapClass, mapboxStyleForTheme } from "@/lib/theme";
-import { prefetchWikipediaForMarkers } from "@/lib/wikipedia-client";
 import type { MapMarkerDto } from "@/lib/types";
 import {
   escapeMarkerHtml,
@@ -124,26 +123,6 @@ export function MapboxWeatherMap({
     mq.addEventListener("change", sync);
     return () => mq.removeEventListener("change", sync);
   }, []);
-
-  // Staggered background Wikipedia prefetch for destination pins (~8).
-  useEffect(() => {
-    const places = markers
-      .filter((m) => !m.id.startsWith("origin-"))
-      .map((m) => ({
-        name: m.name,
-        lat: m.lat,
-        lon: m.lon,
-        placeId: m.id,
-      }));
-    if (places.length === 0) return;
-
-    const ac = new AbortController();
-    prefetchWikipediaForMarkers(places, locale === "fi" ? "fi" : "en", {
-      staggerMs: 220,
-      signal: ac.signal,
-    });
-    return () => ac.abort();
-  }, [markers, locale]);
 
   useEffect(() => {
     if (!containerRef.current || !token) return;

@@ -5,6 +5,8 @@ type Bucket = { count: number; resetAt: number };
 const memoryBuckets = new Map<string, Bucket>();
 
 const isProduction = process.env.NODE_ENV === "production";
+const isDevelopment = process.env.NODE_ENV === "development";
+let retryRedisAt = 0;
 
 function memoryRateLimit(
   key: string,
@@ -149,8 +151,12 @@ export async function rateLimit(
   opts?: { consume?: boolean },
 ): Promise<{ ok: boolean; remaining: number; count: number }> {
   const consume = opts?.consume !== false;
-  const distributed = await upstashRateLimit(key, limit, windowMs, consume);
-  if (distributed) return distributed;
+  // In dev, one failed connection should not cost another 3s at every gate.
+  if (!isDevelopment || Date.now() >= retryRedisAt) {
+    const distributed = await upstashRateLimit(key, limit, windowMs, consume);
+    if (distributed) return distributed;
+    if (isDevelopment) retryRedisAt = Date.now() + 30_000;
+  }
 
   // Production: never fall open to process memory (multi-instance / restart bypass).
   if (isProduction) {

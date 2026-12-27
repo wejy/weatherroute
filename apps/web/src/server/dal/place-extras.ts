@@ -1,9 +1,19 @@
 import "server-only";
 
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { getDb } from "@/db";
 import { placeExtras, places } from "@/db/schema";
 import type { WikipediaSummary } from "@/server/integrations/wikipedia";
+
+/** Only return catalog IDs we can persist thumbnails for, including misses. */
+export async function readPlaceThumbnails(ids: string[]) {
+  const db = getDb();
+  if (!db || !ids.length) return [];
+  return db.select({ id: places.id, thumbnailUrl: placeExtras.thumbnailUrl })
+    .from(places)
+    .leftJoin(placeExtras, eq(placeExtras.placeId, places.id))
+    .where(inArray(places.id, ids));
+}
 
 export async function readPlaceExtras(placeId: string) {
   const db = getDb();

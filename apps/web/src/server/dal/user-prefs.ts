@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 
 import { eq } from "drizzle-orm";
 import { cookies } from "next/headers";
@@ -27,7 +28,7 @@ export {
 
 export const SAME_COUNTRY_COOKIE = "wt_same_country_only";
 
-export async function resolveUserTier(
+export const resolveUserTier = cache(async function resolveUserTier(
   userId: string | null,
 ): Promise<DiscoverTier> {
   if (!userId) return "anon";
@@ -41,7 +42,7 @@ export async function resolveUserTier(
     return "pro";
   }
   return "free";
-}
+});
 
 /**
  * Per-route departure window from query/body.

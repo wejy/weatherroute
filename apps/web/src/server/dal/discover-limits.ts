@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 
 import { cookies } from "next/headers";
 import { getCurrentUser } from "@/server/auth/session";
@@ -43,7 +44,7 @@ export async function readDiscoverDisplayPreference(): Promise<number | null> {
  * Resolve discover result caps by auth/subscription tier.
  * Pro (and stored preference) can raise display up to DISCOVER_PRO_DISPLAY_MAX (30).
  */
-export async function resolveDiscoverLimits(opts?: {
+export const resolveDiscoverLimits = cache(async function resolveDiscoverLimits(opts?: {
   proDisplayPreference?: number;
 }): Promise<DiscoverLimits> {
   const user = await getCurrentUser();
@@ -80,7 +81,7 @@ export async function resolveDiscoverLimits(opts?: {
     display,
     weather: Math.max(DISCOVER_PRO_WEATHER_BASE, Math.ceil(display * 1.2)),
   };
-}
+});
 
 /** Apply radius scaling on top of tier weather base. */
 export function weatherLimitForRadius(

@@ -11,7 +11,7 @@ import {
   translateUv,
 } from "@solviax/i18n";
 import {
-  readWeatherCache,
+  readWeatherCacheBatch,
   writeWeatherCache,
   weatherGridKey,
 } from "@/server/dal/weather-cache";
@@ -22,12 +22,18 @@ const log = createModuleLogger("server.integrations.weather");
 const memoryCache = new Map<string, { expiresAt: number; value: WeatherDto }>();
 const CACHE_TTL_MS = 10 * 60 * 1000;
 
+// Keep the long-running process bounded even when warming thousands of grids.
+const MAX_GRIDS = 500;
+
+function keepInMemory(key: string, value: WeatherDto, expiresAt = Infinity) {
+  memoryCache.delete(key);
+  if (memoryCache.size >= MAX_GRIDS) memoryCache.delete(memoryCache.keys().next().value!);
+  memoryCache.set(key, { value, expiresAt: Math.min(expiresAt, Date.now() + CACHE_TTL_MS) });
+}
+
 function remember(result: WeatherDto) {
-  memoryCache.set(weatherGridKey(result.place.lat, result.place.lon), {
-    value: result,
-    expiresAt: Date.now() + CACHE_TTL_MS,
-  });
-  if (!env.useMockWeather) void writeWeatherCache(result, result.provider);
+  keepInMemory(weatherGridKey(result.place.lat, result.place.lon), result);
+  if (!env.useMockWeather) return writeWeatherCache(result, result.provider);
 }
 
 function forLocale(result: WeatherDto, locale: DateLocale = "en"): WeatherDto {
@@ -51,37 +57,36 @@ function forLocale(result: WeatherDto, locale: DateLocale = "en"): WeatherDto {
   };
 }
 
-async function lookupCache(
-  lat: number,
-  lon: number,
-): Promise<WeatherDto | null> {
-  const key = weatherGridKey(lat, lon);
-  const mem = memoryCache.get(key);
-  if (mem && mem.expiresAt > Date.now()) {
-    const hourly = mem.value.hourly;
-    if (
-      mem.value.provider !== (env.useMockWeather ? "mock" : "open-meteo") ||
-      !mem.value.daily?.some((day) => day.sunshineHours != null) ||
-      !hourly?.length ||
-      !hourly.some((h) => h.precipitationMm != null)
-    ) {
-      memoryCache.delete(key);
+function usable(value: WeatherDto) {
+  return value?.provider === (env.useMockWeather ? "mock" : "open-meteo")
+    && value.daily?.some((day) => day.sunshineHours != null)
+    && value.hourly?.some((hour) => hour.precipitationMm != null);
+}
+
+type ForecastPlace = { lat: number; lon: number; name?: string };
+
+async function cachedForecasts(places: ForecastPlace[]) {
+  const keys = places.map((p) => weatherGridKey(p.lat, p.lon));
+  const hits = new Map<string, WeatherDto>();
+  const missing: string[] = [];
+  for (const key of new Set(keys)) {
+    const row = memoryCache.get(key);
+    if (row && row.expiresAt > Date.now() && usable(row.value)) {
+      hits.set(key, row.value);
     } else {
-      return mem.value;
+      memoryCache.delete(key);
+      missing.push(key);
     }
   }
-
-  if (env.useMockWeather) return null;
-  const fromDb = await readWeatherCache(lat, lon);
-  // Older caches can contain simulated forecasts even under a live provider key.
-  if (fromDb?.provider === "open-meteo") {
-    memoryCache.set(key, {
-      value: fromDb,
-      expiresAt: Date.now() + CACHE_TTL_MS,
-    });
-    return fromDb;
+  if (!env.useMockWeather && missing.length) {
+    for (const row of await readWeatherCacheBatch(missing)) {
+      const value = row.payload as WeatherDto;
+      if (!usable(value)) continue;
+      keepInMemory(row.key, value, row.expiresAt.getTime());
+      hits.set(row.key, value);
+    }
   }
-  return null;
+  return keys.map((key) => hits.get(key) ?? null);
 }
 
 export async function fetchWeather(input: {
@@ -91,7 +96,7 @@ export async function fetchWeather(input: {
   locale?: DateLocale;
 }): Promise<WeatherDto> {
   const locale = input.locale ?? "en";
-  const cached = await lookupCache(input.lat, input.lon);
+  const [cached] = await cachedForecasts([input]);
   if (cached) return forLocale(cached, locale);
 
   let result: WeatherDto;
@@ -107,7 +112,7 @@ export async function fetchWeather(input: {
     }
   }
 
-  remember(result);
+  void remember(result);
   return forLocale(result, locale);
 }
 
@@ -115,29 +120,21 @@ export async function fetchWeather(input: {
  * Fetch many forecasts: memory + DB cache hits first, then Open-Meteo batch.
  */
 export async function fetchWeatherBatch(
-  places: Array<{ lat: number; lon: number; name?: string }>,
+  places: ForecastPlace[],
   locale: DateLocale = "en",
+  mode: "normal" | "refresh" = "normal",
 ): Promise<Array<WeatherDto | null>> {
   if (places.length === 0) return [];
 
-  const results: Array<WeatherDto | null> = new Array(places.length).fill(null);
-  const missing: Array<{
-    index: number;
-    lat: number;
-    lon: number;
-    name?: string;
-  }> = [];
-
-  await Promise.all(
-    places.map(async (place, i) => {
-      const cached = await lookupCache(place.lat, place.lon);
-      if (cached) {
-        results[i] = forLocale(cached, locale);
-      } else {
-        missing.push({ index: i, ...place });
-      }
-    }),
-  );
+  const results: Array<WeatherDto | null> = mode === "refresh"
+    ? Array(places.length).fill(null)
+    : await cachedForecasts(places);
+  const missing: Array<ForecastPlace & { index: number }> = [];
+  places.forEach((place, index) => {
+    const hit = results[index];
+    if (hit) results[index] = forLocale(hit, locale);
+    else missing.push({ ...place, index });
+  });
 
   if (missing.length === 0) return results;
 
@@ -158,6 +155,7 @@ export async function fetchWeatherBatch(
 
   try {
     const batch = await openMeteoForecastBatch(missing);
+    const writes = [];
     for (let j = 0; j < missing.length; j++) {
       const m = missing[j]!;
       const w = batch[j] ?? null;
@@ -172,12 +170,13 @@ export async function fetchWeatherBatch(
             name: m.name?.split(",")[0]?.trim() || w.place.name,
           },
         };
-        remember(aligned);
+        writes.push(remember(aligned));
         results[m.index] = forLocale(aligned, locale);
       } else {
         results[m.index] = null;
       }
     }
+    if (mode === "refresh") await Promise.all(writes);
   } catch (error) {
     // Avoid multiplying a provider outage into one request per destination.
     // Already cached forecasts remain available in their original positions.

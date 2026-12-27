@@ -263,13 +263,16 @@ export async function discoverDestinations(
   query: DiscoverQuery,
   locale: DateLocale = "en",
 ): Promise<DiscoverResultDto> {
-  let origin = await resolveOrigin(query);
-  if (!origin) {
+  if ((query.lat == null || query.lon == null) && !query.origin?.trim()) {
     return emptyDiscoverResult(query, locale);
   }
-
-  const limits = await resolveDiscoverLimits();
-  const sameCountry = await getEffectiveSameCountryOnly();
+  const [resolved, limits, sameCountry] = await Promise.all([
+    resolveOrigin(query),
+    resolveDiscoverLimits(),
+    getEffectiveSameCountryOnly(),
+  ]);
+  if (!resolved) return emptyDiscoverResult(query, locale);
+  let origin = resolved;
   if (sameCountry.effective) {
     origin = await ensureOriginCountry(origin);
   }

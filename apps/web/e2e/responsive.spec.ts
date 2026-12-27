@@ -109,3 +109,33 @@ test.describe("responsive chrome", () => {
     await expect(page).toHaveURL(/distance=semi/);
   });
 });
+
+test("filter feedback keeps results visible without prefetching every pin", async ({ page, baseURL }) => {
+  await seedConsentCookie(page.context(), baseURL ?? "http://127.0.0.1:3100");
+  const wiki: string[] = [];
+  page.on("request", (req) => {
+    if (new URL(req.url()).pathname === "/api/wikipedia") wiki.push(req.url());
+  });
+  await page.route("**/fonts.googleapis.com/**", (route) => route.abort());
+  await page.goto("/?origin=Helsinki&lat=60.17&lon=24.94&weatherGoal=best&distance=neighborhood");
+  const chip = page.getByTestId("weather-filter-sun");
+  const first = page.locator('a[href^="/destinations/"]').first();
+  await expect(first).toBeVisible();
+  let release!: () => void;
+  const wait = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/*weatherGoal=sun*", async (route) => {
+    await wait;
+    await route.continue();
+  });
+  try {
+    await chip.click();
+    await expect(chip).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId("weather-filters")).toHaveAttribute("aria-busy", "true");
+    await expect(first).toBeVisible();
+  } finally {
+    release();
+  }
+  await expect(page).toHaveURL(/weatherGoal=sun/);
+  await expect(page.getByTestId("weather-filters")).toHaveAttribute("aria-busy", "false");
+  expect(wiki).toEqual([]);
+});

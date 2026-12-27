@@ -1,5 +1,6 @@
 import "server-only";
 
+import { after } from "next/server";
 import { isDatabaseUnavailableError } from "@/lib/db-errors";
 import { createModuleLogger } from "@/lib/logger";
 
@@ -8,6 +9,7 @@ import { mapboxStaticImageUrl } from "@/server/integrations/mapbox/static-image"
 import { fetchWikipediaPlaceSummary } from "@/server/integrations/wikipedia";
 import {
   readPlaceExtras,
+  readPlaceThumbnails,
   upsertPlaceExtrasFromWikipedia,
   upsertPlaceExtrasThumbnail,
 } from "@/server/dal/place-extras";
@@ -43,29 +45,6 @@ function withTimeout<T>(
   });
 }
 
-async function mapPool<T, R>(
-  items: T[],
-  concurrency: number,
-  fn: (item: T, index: number) => Promise<R>,
-): Promise<R[]> {
-  const results = new Array<R>(items.length);
-  let next = 0;
-
-  async function worker() {
-    while (next < items.length) {
-      const i = next++;
-      results[i] = await fn(items[i]!, i);
-    }
-  }
-
-  const workers = Array.from(
-    { length: Math.min(concurrency, Math.max(1, items.length)) },
-    () => worker(),
-  );
-  await Promise.all(workers);
-  return results;
-}
-
 function mapboxFallbackUrl(lat: number, lon: number): string | null {
   // Smaller than hero to reduce Static Images bandwidth on discover grids.
   return mapboxStaticImageUrl(lat, lon, {
@@ -79,7 +58,7 @@ function mapboxFallbackUrl(lat: number, lon: number): string | null {
  * Resolve a card/hero image for a destination.
  * Order: curated → place_extras → Wikipedia thumb → Mapbox Static → local placeholder.
  */
-export async function resolveDestinationImageUrl(input: {
+type ImagePlace = {
   id: string;
   name: string;
   placeName: string;
@@ -87,7 +66,9 @@ export async function resolveDestinationImageUrl(input: {
   lon: number;
   locale?: DateLocale;
   curatedImageUrl?: string | null;
-}): Promise<string> {
+};
+
+export async function resolveDestinationImageUrl(input: ImagePlace): Promise<string> {
   if (input.curatedImageUrl) return input.curatedImageUrl;
 
   let extras;
@@ -124,7 +105,7 @@ export async function resolveDestinationImageUrl(input: {
       );
 
   if (summary) {
-    void upsertPlaceExtrasFromWikipedia(input.id, summary).catch(() => {
+    await upsertPlaceExtrasFromWikipedia(input.id, summary).catch(() => {
       /* place may not exist in DB (static CITY_INDEX ids) */
     });
     if (summary.thumbnailUrl) {
@@ -134,7 +115,7 @@ export async function resolveDestinationImageUrl(input: {
 
   const mapboxUrl = mapboxFallbackUrl(input.lat, input.lon);
   if (mapboxUrl) {
-    void upsertPlaceExtrasThumbnail(input.id, mapboxUrl).catch(() => {
+    await upsertPlaceExtrasThumbnail(input.id, mapboxUrl).catch(() => {
       /* place may not exist in DB */
     });
     return mapboxUrl;
@@ -143,39 +124,60 @@ export async function resolveDestinationImageUrl(input: {
   return placeholderImageFor(input.id);
 }
 
-/** Enrich many destinations with limited Wikipedia concurrency. */
-export async function enrichDestinationImages<
-  T extends {
-    id: string;
-    name: string;
-    placeName: string;
-    lat: number;
-    lon: number;
-    imageUrl: string;
-  },
->(
+// Best effort only. Coalesce overlapping searches and cap work per process.
+const pending = new Map<string, ImagePlace>();
+const active = new Set<string>();
+
+async function fillThumbnails() {
+  while (pending.size && active.size < WIKI_CONCURRENCY) {
+    const place = pending.values().next().value!;
+    pending.delete(place.id);
+    active.add(place.id);
+    try {
+      await resolveDestinationImageUrl(place);
+    } catch (error) {
+      log.warn({ err: error, placeId: place.id }, "Thumbnail refresh failed");
+    } finally {
+      active.delete(place.id);
+    }
+  }
+}
+
+/** Search responses only wait for one local read. Cache misses use the supplied
+ * placeholders until the background worker has saved a thumbnail. */
+export async function enrichDestinationImages<T extends ImagePlace & { imageUrl: string }>(
   destinations: T[],
   opts: {
     locale?: DateLocale;
     curatedById?: Map<string, { imageUrl?: string }>;
   },
 ): Promise<T[]> {
-  if (destinations.length === 0) return destinations;
+  const missing = destinations.filter((d) => !opts.curatedById?.get(d.id)?.imageUrl);
+  if (!missing.length) return destinations;
 
-  const images = await mapPool(destinations, WIKI_CONCURRENCY, async (d) =>
-    resolveDestinationImageUrl({
-      id: d.id,
-      name: d.name,
-      placeName: d.placeName,
-      lat: d.lat,
-      lon: d.lon,
-      locale: opts.locale,
-      curatedImageUrl: opts.curatedById?.get(d.id)?.imageUrl,
-    }),
-  );
+  let rows;
+  try {
+    rows = await readPlaceThumbnails(missing.map((d) => d.id));
+  } catch (error) {
+    if (!isDatabaseUnavailableError(error)) throw error;
+    log.warn("Thumbnail cache unavailable, using placeholders");
+    return destinations;
+  }
 
-  return destinations.map((d, i) => ({
-    ...d,
-    imageUrl: images[i] ?? d.imageUrl,
-  }));
+  const images = new Map(rows.map((row) => [row.id, row.thumbnailUrl]));
+  const jobs = missing.filter((d) => images.get(d.id) === null);
+  if (jobs.length) {
+    after(async () => {
+      for (const { id, name, placeName, lat, lon } of jobs) {
+        if (pending.size >= 60) break;
+        if (!active.has(id)) pending.set(id, { id, name, placeName, lat, lon, locale: opts.locale });
+      }
+      await Promise.all(Array.from({ length: WIKI_CONCURRENCY }, fillThumbnails));
+    });
+  }
+
+  return destinations.map((d) => {
+    const url = images.get(d.id);
+    return url ? { ...d, imageUrl: ensureHttps(url) } : d;
+  });
 }
