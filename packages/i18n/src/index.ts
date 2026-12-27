@@ -18,4 +18,4 @@ export {
   ABOUT_COMING_SOON_KEYS,
   type AboutComingSoonKey,
 } from "./about-coming-soon";
-export { formatSunshine } from "./weather";
+export { formatSunshine, formatRecommendation, type Recommendation } from "./weather";

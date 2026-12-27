@@ -79,6 +79,7 @@ export interface DestinationDto {
 }
 
 export interface DiscoverResultDto {
+  recommendation?: import("@solviax/i18n").Recommendation;
   forecastUnavailable?: boolean;
   origin: PlaceDto;
   weatherGoal: WeatherGoal;

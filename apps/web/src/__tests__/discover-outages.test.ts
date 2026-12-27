@@ -51,6 +51,21 @@ test("ranking and display use the same local day across a timezone boundary", as
   expect(result.destinations[0]?.forecast.sunshineHours).toBe(tomorrow.sunshineHours);
 });
 
+test("a shifted local forecast keeps the summary without suggesting a day outside the trip", async () => {
+  const weather = await mockWeatherProvider.getForecast({ lat: 60, lon: 24 });
+  const startDate = weather.daily.shift()!.date;
+  const endDate = weather.daily[0]!.date;
+  weather.timezone = "Pacific/Kiritimati";
+  weather.fetchedAt = new Date(startDate + "T23:30:00").toISOString();
+  weather.daily[0]!.sunshineHours = 1;
+  weather.daily[1]!.sunshineHours = 9;
+  jest.mocked(fetchWeatherBatch).mockResolvedValueOnce([null, weather]);
+  const result = await discoverDestinations({ ...query, datePreset: "custom",
+    startDate, endDate, weatherGoal: "sun" });
+  expect(result.recommendation?.sunshineHours).toBe(10);
+  expect(result.recommendation?.bestDay).toBeUndefined();
+});
+
 test("incomplete dates do not masquerade as either a dry weekend or a provider outage", async () => {
   const weather = await mockWeatherProvider.getForecast({ lat: 60, lon: 24 });
   const startDate = weather.daily[0]!.date;

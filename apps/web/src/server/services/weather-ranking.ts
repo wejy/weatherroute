@@ -1,4 +1,5 @@
-import type { DailyForecastDto, WeatherGoal } from "@/lib/types";
+import type { Recommendation } from "@solviax/i18n";
+import type { DailyForecastDto, WeatherDto, WeatherGoal } from "@/lib/types";
 
 export function totalForPeriod(
   days: DailyForecastDto[],
@@ -75,4 +76,66 @@ export function compareRanks(a: number[], b: number[]): number {
     if (a[i] !== b[i]) return a[i]! > b[i]! ? -1 : 1;
   }
   return 0;
+}
+
+// Missing wind gets full points by default. Check the other extreme before
+// declaring a winner. At 45 km/h the wind contribution reaches zero.
+function lowestRank(goal: WeatherGoal, days: DailyForecastDto[], rank: number[]) {
+  if (goal !== "best" || days.every(day => day.windSpeedMaxKmh != null)) return rank;
+  return weatherRank(goal, days.map(day =>
+    day.windSpeedMaxKmh == null ? { ...day, windSpeedMaxKmh: 45 } : day
+  ));
+}
+
+/** Explain the winner using the same measurements and tie breakers as Discover. */
+export function recommend(
+  goal: WeatherGoal,
+  name: string,
+  days: DailyForecastDto[],
+  weather: Pick<WeatherDto, "provider" | "fetchedAt">,
+  originDays: DailyForecastDto[],
+): Recommendation | undefined {
+  if (!days.length || goal === "calm" || goal === "cloudy") return;
+  const measured = (period: DailyForecastDto[]) => {
+    if (goal === "sun") return totalForPeriod(period, "sunshineHours") != null;
+    if (goal === "dry" || goal === "rain") return totalForPeriod(period, "precipitationMm") != null;
+    return true;
+  };
+  if (!measured(days)) return;
+
+  const rank = weatherRank(goal, days);
+  const sameDates = days.length === originDays.length &&
+    days.every((day, i) => day.date === originDays[i]?.date);
+  let originMatch: Recommendation["originMatch"];
+  let originValue: number | undefined;
+  if (sameDates && measured(originDays)) {
+    const originRank = weatherRank(goal, originDays);
+    const originBest = compareRanks(originRank, lowestRank(goal, days, rank));
+    const originWorst = compareRanks(lowestRank(goal, originDays, originRank), rank);
+    if (goal === "dry" || goal === "rain") originValue = totalForPeriod(originDays, "precipitationMm");
+    if (goal === "sun" || goal === "warm") originValue = originRank[0];
+    if (goal === "mild") originValue = -originRank[0]!;
+    if (originBest === originWorst) {
+      originMatch = originBest < 0 ? "better" : originBest > 0 ? "worse" : "equal";
+    }
+  }
+
+  const sorted = days.map(day => ({ day, rank: weatherRank(goal, [day]) }))
+    .sort((a, b) => compareRanks(a.rank, b.rank));
+  const [first, second] = sorted;
+  const missingWindTie = goal === "mild" && first && second && first.rank[0] === second.rank[0] &&
+    sorted.some(({ day, rank }) => rank[0] === first.rank[0] && day.windSpeedMaxKmh == null);
+  const bestDay = first && second && !missingWindTie &&
+    compareRanks(lowestRank(goal, [first.day], first.rank), second.rank) < 0
+    ? first.day.date : undefined;
+
+  return {
+    name, goal, bestDay, originMatch, originValue,
+    provider: weather.provider,
+    fetchedAt: weather.fetchedAt,
+    high: Math.max(...days.map(day => day.tempMaxC)),
+    sunshineHours: totalForPeriod(days, "sunshineHours"),
+    precipitationMm: totalForPeriod(days, "precipitationMm"),
+    mildDeviation: goal === "mild" ? -rank[0]! : undefined,
+  };
 }
