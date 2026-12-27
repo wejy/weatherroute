@@ -183,7 +183,7 @@ function forecastFetchInit(): RequestInit & { next: { revalidate: number } } {
   }
   return {
     headers,
-    signal: AbortSignal.timeout(8000),
+    signal: AbortSignal.timeout(12000),
     next: { revalidate: 600 },
   };
 }

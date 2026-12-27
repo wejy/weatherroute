@@ -60,6 +60,7 @@ async function lookupCache(
   if (mem && mem.expiresAt > Date.now()) {
     const hourly = mem.value.hourly;
     if (
+      mem.value.provider !== (env.useMockWeather ? "mock" : "open-meteo") ||
       !hourly?.length ||
       !hourly.some((h) => h.precipitationMm != null)
     ) {

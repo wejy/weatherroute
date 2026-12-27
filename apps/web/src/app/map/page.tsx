@@ -1,3 +1,4 @@
+import { withForecastQuota } from "@/server/dal/forecast-quota";
 import Link from "next/link";
 import { Suspense } from "react";
 import { discoverDestinations } from "@/server/services/weather-service";
@@ -51,25 +52,28 @@ export default async function MapPage({
   const parsed = discoverQuerySchema.parse(flat);
   const locale = await getLocale();
   const active = isActiveDiscoverQuery(parsed);
-  const gate = await gateDiscoverAccess({
-    consume: active,
-    meta: {
-      origin: parsed.origin,
-      weatherGoal: parsed.weatherGoal,
-      path: "/map",
-      ...(Number.isFinite(parsed.lat) && Number.isFinite(parsed.lon)
-        ? { lat: parsed.lat, lon: parsed.lon }
-        : {}),
+  const { gate, result: discovery } = await withForecastQuota(
+    gateDiscoverAccess,
+    {
+      consume: active,
+      meta: {
+        origin: parsed.origin,
+        weatherGoal: parsed.weatherGoal,
+        path: "/map",
+        ...(Number.isFinite(parsed.lat) && Number.isFinite(parsed.lon)
+          ? { lat: parsed.lat, lon: parsed.lon }
+          : {}),
+      },
     },
-  });
+    () => discoverDestinations(parsed, locale),
+    (data) => data.origin.id !== "pending",
+  );
   const { tier } = await resolveDiscoverLimits();
 
-  const result = gate.paywalled
-    ? await discoverDestinations(
-        { ...parsed, origin: undefined, lat: undefined, lon: undefined },
-        locale,
-      )
-    : await discoverDestinations(parsed, locale);
+  const result = discovery ?? await discoverDestinations(
+    { ...parsed, origin: undefined, lat: undefined, lon: undefined },
+    locale,
+  );
 
   const mapboxToken = getMapboxPublicToken();
   const serverToken = getMapboxServerToken();
