@@ -72,7 +72,7 @@ export async function SideNav({
       href: "/settings",
       label: t("nav.sideSettings"),
       icon: "settings",
-      preserve: false,
+      preserve: true,
     },
   ];
 

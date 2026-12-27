@@ -1,3 +1,4 @@
+import { DiscoverQueryLink } from "@/components/discover/discover-query-link";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 
@@ -25,7 +26,7 @@ export function MobileChromeAuth({
 }) {
   if (signedIn) {
     return (
-      <Link
+      <DiscoverQueryLink
         href="/settings"
         aria-label={settingsLabel}
         title={signedInAsTitle}
@@ -66,7 +67,7 @@ export function MobileChromeAuth({
         >
           settings
         </span>
-      </Link>
+      </DiscoverQueryLink>
     );
   }
 

@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { seedDemoSessionCookie } from "./helpers/auth";
 import { seedConsentCookie } from "./helpers/consent";
 
 /** Viewport width buckets used for responsive assertions. */
@@ -88,6 +89,25 @@ test.describe("responsive chrome", () => {
       ),
     ).toBeVisible();
     await expect(page.getByTestId("route-endpoints-form")).toBeVisible();
+  });
+
+  test("saving country settings preserves the Discover search", async ({ page, context, baseURL }) => {
+    await seedDemoSessionCookie(context, baseURL!);
+    const trip = new URLSearchParams({
+      origin: "Kempele", lat: "64.91", lon: "25.5", weatherGoal: "dry",
+      distance: "neighborhood", datePreset: "weekend",
+    });
+    await page.goto("/?" + trip);
+    await page.getByTestId("nav-account").click();
+    const country = page.locator('input[name="sameCountryOnly"]');
+    await country.check();
+    await page.locator('form').filter({ has: country }).getByRole("button").click();
+    await expect(page).toHaveURL(url => url.searchParams.get("saved") === "1");
+    await page.getByTestId("site-brand").first().click();
+    await expect(page).toHaveURL(url => url.pathname === "/" &&
+      !url.searchParams.has("saved") &&
+      Array.from(trip).every(([key, value]) => url.searchParams.get(key) === value));
+    await expect(page.locator("#origin-location-input")).toHaveValue("Kempele");
   });
 
   test("discover query params survive map navigation", async ({ page }) => {

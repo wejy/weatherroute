@@ -1,5 +1,6 @@
 "use client";
 
+import { DiscoverQueryLink } from "@/components/discover/discover-query-link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   useCallback,
@@ -524,12 +525,12 @@ export function DiscoverSearch({
         {!isPro && stack ? (
           <p className="mt-1 text-left text-[10px] leading-snug break-words text-outline">
             {t("search.distanceProHint")}{" "}
-            <a
+            <DiscoverQueryLink
               href="/settings"
               className="font-semibold text-primary/80 underline-offset-2 hover:underline"
             >
               {t("settings.subscriptionCta")}
-            </a>
+            </DiscoverQueryLink>
           </p>
         ) : null}
         {distance === "custom" && (

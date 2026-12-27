@@ -18,7 +18,7 @@ export const DISCOVER_PARAM_KEYS = [
 export const LOCATION_PARAM_KEYS = ["origin", "lat", "lon"] as const;
 
 /** Paths that should carry the full discover filter query. */
-export const DISCOVER_NAV_PATHS = new Set(["/", "/map"]);
+export const DISCOVER_NAV_PATHS = new Set(["/", "/map", "/settings"]);
 
 type ParamSource =
   | URLSearchParams

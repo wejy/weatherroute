@@ -1,3 +1,4 @@
+import { DISCOVER_PARAM_KEYS, pickParams } from "@/lib/discover-query";
 import Link from "next/link";
 import { TopNav, BottomNav } from "@/components/layout/top-nav";
 import { getCurrentUser } from "@/server/auth/session";
@@ -55,6 +56,7 @@ export default async function SettingsPage({
   const stripeReady = isStripeBillingConfigured();
   const isAdmin = user ? (await getUserRole(user.id)) === "admin" : false;
   const raw = await searchParams;
+  const trip = pickParams(raw, DISCOVER_PARAM_KEYS);
   const saved = raw.saved === "1";
   const billingFlash =
     raw.billing === "unavailable" || raw.billing === "error"
@@ -163,7 +165,7 @@ export default async function SettingsPage({
           </p>
           <div className="rounded-2xl border border-outline-variant/25 bg-surface-container-lowest p-5">
             {user ? (
-              <form action={saveDiscoverDisplayAction} className="space-y-4">
+              <form action={saveDiscoverDisplayAction.bind(null, trip)} className="space-y-4">
                 <label className="block text-sm font-medium text-on-surface">
                   {t("settings.discoverLabel")}
                   <select
@@ -215,7 +217,7 @@ export default async function SettingsPage({
           </p>
           <div className="rounded-2xl border border-outline-variant/25 bg-surface-container-lowest p-5">
             {user ? (
-              <form action={saveSameCountryOnlyAction} className="space-y-4">
+              <form action={saveSameCountryOnlyAction.bind(null, trip)} className="space-y-4">
                 <label className="flex cursor-pointer items-start gap-3 text-sm font-medium text-on-surface">
                   <input
                     type="checkbox"
