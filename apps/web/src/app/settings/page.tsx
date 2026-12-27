@@ -1,7 +1,7 @@
-import { SignOutForm } from "@/components/auth/sign-out-form";
 import Link from "next/link";
 import { TopNav, BottomNav } from "@/components/layout/top-nav";
 import { getCurrentUser } from "@/server/auth/session";
+import { SignOutForm } from "@/components/auth/sign-out-form";
 import {
   DISCOVER_DISPLAY_OPTIONS,
   getDiscoverTierForSettings,

@@ -1,7 +1,7 @@
-import { SignOutForm } from "@/components/auth/sign-out-form";
 import Link from "next/link";
 import { TopNav } from "@/components/layout/top-nav";
 import { LoginOtpForm } from "@/components/auth/login-otp-form";
+import { SignOutForm } from "@/components/auth/sign-out-form";
 import {
   loginDemoAction,
   logoutAction,
