@@ -1,3 +1,4 @@
+import { formatSunshine } from "@solviax/i18n";
 import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -256,7 +257,9 @@ export default async function DestinationPage({
                   {period.peakRainProbability !== period.rainProbability
                     ? ` · ${t("destination.avgRain", { pct: period.rainProbability })}`
                     : ""}{" "}
-                  · {t("destination.sunScore", { score: period.sunshineScore })}
+                  · {period.sunshineHours == null
+                    ? t("destination.sunScore", { score: period.sunshineScore })
+                    : formatSunshine(t, period.sunshineHours)}
                 </p>
               </div>
             </div>

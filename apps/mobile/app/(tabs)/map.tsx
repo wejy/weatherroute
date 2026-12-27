@@ -50,7 +50,7 @@ export default function MapNearbyScreen() {
   const [result, setResult] = useState<DiscoverResultDto | null>(null);
   const [loading, setLoading] = useState(true);
   const apiReady = Boolean(getApiBaseUrl());
-  const rankingHint = t("map.rankingHint");
+  const rankingHint = t(`ranking.${result?.weatherGoal ?? "best"}`);
 
   const load = useCallback(async () => {
     setLoading(true);

@@ -231,7 +231,7 @@ export default async function HomePage({
                       </>
                     )}
                   </p>
-                  <RankingHint className="mt-3" />
+                  <RankingHint goal={result.weatherGoal} className="mt-3" />
 
                   {(result.originCurrent || result.originForecast) && (
                     <div className="mt-4 flex flex-wrap gap-3">

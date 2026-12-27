@@ -1,5 +1,6 @@
 "use client";
 
+import { formatSunshine } from "@solviax/i18n";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -126,6 +127,8 @@ export function DestinationCard({
             <p className="text-sm text-on-surface-variant">
               {translateCondition(dict, forecast.condition)} ·{" "}
               {t("card.rain", { pct: forecast.rainProbability })}
+              {forecast.precipitationMm != null && ` · ${forecast.precipitationMm.toLocaleString(locale)} mm`}
+              {forecast.sunshineHours != null && ` · ${formatSunshine(t, forecast.sunshineHours)}`}
               {destination.distanceKm > 0 && (
                 <span>
                   {" "}

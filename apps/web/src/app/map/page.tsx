@@ -123,7 +123,7 @@ export default async function MapPage({
     >
       <SideNav active="/map">
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-          <MapNearbyHeading />
+          <MapNearbyHeading goal={result.weatherGoal} />
           <Suspense fallback={null}>
             <ShareTokenRedeemer />
           </Suspense>

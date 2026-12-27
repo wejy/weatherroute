@@ -7,9 +7,7 @@ import type {
   DiscoverResultDto,
   MapMarkerDto,
   SuitabilityBadgeDto,
-  WeatherCondition,
   WeatherDto,
-  WeatherGoal,
   DistanceRange,
   PlaceDto,
   PeriodWeatherDto,
@@ -42,57 +40,7 @@ import {
 import { getEffectiveSameCountryOnly } from "@/server/dal/user-prefs";
 import { resolveRadiusKm, clampDistanceForTier, formatDistanceKm } from "@/lib/distance";
 import { formatTravelDuration } from "@/lib/utils";
-
-function scoreWeather(
-  goal: WeatherGoal,
-  weather: {
-    temperatureC: number;
-    rainProbability: number;
-    sunshineScore: number;
-    condition: WeatherCondition;
-  },
-): number {
-  switch (goal) {
-    case "best":
-      // Sunny + warm: sunshine dominates, heat helps, rain hurts lightly.
-      return (
-        weather.sunshineScore * 1.4 +
-        weather.temperatureC * 3.5 -
-        weather.rainProbability * 0.35
-      );
-    case "sun":
-      return weather.sunshineScore - weather.rainProbability;
-    case "dry":
-      return 100 - weather.rainProbability;
-    case "mild":
-      return 100 - Math.abs(weather.temperatureC - 20) * 5;
-    case "rain":
-      return (
-        weather.rainProbability * 2 +
-        (weather.condition === "rainy" ||
-        weather.condition === "storm" ||
-        weather.condition === "hail" ||
-        weather.condition === "freezing_rain"
-          ? 20
-          : 0)
-      );
-    case "warm":
-      return weather.temperatureC * 3 + weather.sunshineScore / 2;
-    case "calm":
-      return (
-        80 -
-        weather.rainProbability +
-        (weather.condition === "cloudy" ? 10 : 0)
-      );
-    case "cloudy":
-      return weather.condition === "cloudy" ||
-        weather.condition === "partly_cloudy"
-        ? 90
-        : 40;
-    default:
-      return weather.sunshineScore;
-  }
-}
+import { compareRanks, totalForPeriod, weatherRank } from "./weather-ranking";
 
 function sunshineFromDay(day: DailyForecastDto): number {
   const clearBoost =
@@ -207,13 +155,9 @@ export function summarizePeriod(
     };
   }
 
-  const precipValues = days
-    .map((d) => d.precipitationMm)
-    .filter((v): v is number => v != null && Number.isFinite(v));
-  const precipitationMm =
-    precipValues.length > 0
-      ? Math.round(precipValues.reduce((s, v) => s + v, 0) * 10) / 10
-      : undefined;
+  const mm = totalForPeriod(days, "precipitationMm");
+  const precipitationMm = mm == null ? undefined : Math.round(mm * 10) / 10;
+  const sunshineHours = totalForPeriod(days, "sunshineHours");
   const cloudCover = Math.round(
     days.reduce((s, d) => s + d.cloudCover, 0) / days.length,
   );
@@ -223,10 +167,12 @@ export function summarizePeriod(
     days.reduce((s, d) => s + sunshineFromDay(d), 0) / days.length,
   );
 
-  // Representative condition: sunniest day if goal-agnostic display.
-  const representative = [...days].sort(
-    (a, b) => sunshineFromDay(b) - sunshineFromDay(a),
-  )[0]!;
+  // Surface severe conditions, otherwise show the day nearest typical cloud cover.
+  const representative = risk.severeDay ?? days.reduce((closest, day) => {
+    const delta = Math.abs(day.cloudCover - cloudCover) - Math.abs(closest.cloudCover - cloudCover);
+    if (delta === 0) return day.precipitationProbability > closest.precipitationProbability ? day : closest;
+    return delta < 0 ? day : closest;
+  });
 
   return {
     label: window.label,
@@ -242,6 +188,7 @@ export function summarizePeriod(
     rainProbability: risk.avgRainProbability,
     peakRainProbability: risk.peakRainProbability,
     precipitationMm,
+    sunshineHours,
     sunshineScore,
     cloudCover,
   };
@@ -375,11 +322,16 @@ export async function discoverDestinations(
   const originWeather = weatherBatch[0] ?? null;
   const candidateWeather = weatherBatch.slice(1);
 
+  const tripDates = listDateKeys(dateWindow.startDate, dateWindow.endDate);
   const seenDestKeys = new Set<string>();
   const destinations: DestinationDto[] = candidates
     .flatMap((city, i) => {
       const weather = candidateWeather[i];
       if (!weather) return [];
+      // Compare only complete trips. A partial weekend can look artificially dry.
+      const days = weather.daily.filter((day) => tripDates.includes(day.date));
+      if (!days.length || days.length !== tripDates.length) return [];
+      if (days.some((day, index) => day.date !== tripDates[index])) return [];
       const catalog = catalogById.get(city.id);
       const forecast = summarizePeriod(weather, dateWindow);
       // Always use a multi-day series for sparkline (trip window alone may be 1 day).
@@ -425,19 +377,9 @@ export async function discoverDestinations(
         forecast,
       };
 
-      return [
-        {
-          dest,
-          score: scoreWeather(goal, {
-            temperatureC: forecast.tempMaxC,
-            rainProbability: forecast.rainProbability,
-            sunshineScore: forecast.sunshineScore,
-            condition: forecast.condition,
-          }),
-        },
-      ];
+      return [{ dest, rank: weatherRank(goal, days) }];
     })
-    .sort((a, b) => b.score - a.score || a.dest.distanceKm - b.dest.distanceKm)
+    .sort((a, b) => compareRanks(a.rank, b.rank) || a.dest.distanceKm - b.dest.distanceKm)
     .flatMap(({ dest }) => {
       const nameKey = dest.name
         .normalize("NFD")
@@ -454,6 +396,8 @@ export async function discoverDestinations(
       return [dest];
     })
     .slice(0, limits.display);
+
+  if (candidates.length && !destinations.length) throw new WeatherUnavailableError();
 
   const destinationsWithImages = await enrichDestinationImages(destinations, {
     locale,

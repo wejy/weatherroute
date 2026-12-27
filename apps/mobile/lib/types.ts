@@ -30,6 +30,7 @@ export interface PlaceDto {
 }
 
 export interface PeriodWeatherDto {
+  sunshineHours?: number;
   label: string;
   rangeLabel: string;
   startDate: string;

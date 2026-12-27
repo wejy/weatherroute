@@ -786,13 +786,13 @@ export default function DiscoverScreen() {
             <Pressable
               style={styles.rankingHint}
               accessibilityRole="button"
-              accessibilityLabel={t("map.rankingHint")}
+              accessibilityLabel={t(`ranking.${result.weatherGoal}`)}
               onPress={() =>
-                Alert.alert(t("home.bestWeather"), t("map.rankingHint"))
+                Alert.alert(t("home.bestWeather"), t(`ranking.${result.weatherGoal}`))
               }
             >
               <FontAwesome name="question-circle-o" size={16} color={colors.secondary} />
-              <Text style={styles.rankingHintText}>{t("map.rankingHint")}</Text>
+              <Text style={styles.rankingHintText}>{t(`ranking.${result.weatherGoal}`)}</Text>
             </Pressable>
 
             {(result.originCurrent || result.originForecast) && (

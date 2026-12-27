@@ -41,6 +41,8 @@ export async function readWeatherCache(
     if (!payload.hourly?.length) return null;
     // Hourly precipitation mm added for route waypoints — refetch if missing.
     if (!payload.hourly.some((h) => h.precipitationMm != null)) return null;
+    // Refresh rows written before daily sunshine duration was requested.
+    if (!payload.daily?.some((day) => day.sunshineHours != null)) return null;
     return payload;
   } catch (error) {
     log.warn({ err: error }, "[weather-cache] read failed");
