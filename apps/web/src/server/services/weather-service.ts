@@ -136,7 +136,7 @@ export function summarizePeriod(
     endDate: string;
     preset?: string;
   },
-): PeriodWeatherDto {
+): PeriodWeatherDto | undefined {
   const risk = windowRainRisk(
     weather,
     window.startDate,
@@ -144,23 +144,8 @@ export function summarizePeriod(
   );
   const days = risk.days;
 
-  if (days.length === 0) {
-    return {
-      label: window.label,
-      rangeLabel: window.rangeLabel,
-      startDate: window.startDate,
-      endDate: window.endDate,
-      preset: window.preset,
-      temperatureC: weather.current.temperatureC,
-      tempMinC: weather.current.temperatureC - 3,
-      tempMaxC: weather.current.temperatureC,
-      condition: weather.current.condition,
-      conditionLabel: weather.current.conditionLabel,
-      rainProbability: weather.current.precipitationProbability,
-      peakRainProbability: weather.current.precipitationProbability,
-      sunshineScore: 50,
-      cloudCover: weather.current.cloudCover,
-    };
+  if (!days.length || days.length !== listDateKeys(window.startDate, window.endDate).length) {
+    return undefined;
   }
 
   const mm = totalForPeriod(days, "precipitationMm");
@@ -337,17 +322,16 @@ export async function discoverDestinations(
   const originWeather = weatherBatch[0] ?? null;
   const candidateWeather = weatherBatch.slice(1);
 
-  const tripLength = listDateKeys(dateWindow.startDate, dateWindow.endDate).length;
   const seenDestKeys = new Set<string>();
   const destinations: DestinationDto[] = candidates
     .flatMap((city, i) => {
       const weather = candidateWeather[i];
       if (!weather) return [];
       // Compare only complete trips. A partial weekend can look artificially dry.
-      const days = pickDaysForWindow(weather, dateWindow.startDate, dateWindow.endDate);
-      if (!days.length || days.length !== tripLength) return [];
-      const catalog = catalogById.get(city.id);
       const forecast = summarizePeriod(weather, dateWindow);
+      if (!forecast) return [];
+      const days = pickDaysForWindow(weather, dateWindow.startDate, dateWindow.endDate);
+      const catalog = catalogById.get(city.id);
       // Always use a multi-day series for sparkline (trip window alone may be 1 day).
       const sparkDays = weather.daily.slice(0, 7);
       const tempSeries = sparkDays.map((d) => Math.round(d.tempMaxC));
@@ -461,6 +445,7 @@ export async function discoverDestinations(
     endDate: dateWindow.endDate,
     radiusKm,
     destinations: destinationsWithImages,
+    forecastUnavailable: candidates.length > 0 && destinations.length === 0,
     mapMarkers,
     originCurrent: originWeather
       ? {
@@ -495,7 +480,8 @@ export function buildSuitability(
   const windowDays = window
     ? pickDaysForWindow(weather, window.startDate, window.endDate)
     : weather.daily;
-  const daily = windowDays.length > 0 ? windowDays : weather.daily;
+  if (window && windowDays.length !== listDateKeys(window.startDate, window.endDate).length) return [];
+  const daily = windowDays;
   const tr =
     t ??
     ((key: string, vars?: Record<string, string | number>) => {

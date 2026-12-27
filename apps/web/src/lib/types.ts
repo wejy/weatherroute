@@ -180,6 +180,7 @@ export interface DestinationDto {
 }
 
 export interface DiscoverResultDto {
+  forecastUnavailable?: boolean;
   origin: PlaceDto;
   weatherGoal: WeatherGoal;
   distance: DistanceRange;

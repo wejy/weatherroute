@@ -72,6 +72,7 @@ const fi = {
     rain: "sade {pct} %",
     detecting:
       "Paikannetaan sijaintia kartan keskittämiseksi… Salli sijainti tai kirjoita osoite/kaupunki ja hae.",
+    noForecastCoverage: "Sääennuste ei kata kaikkia valittuja päiviä. Kokeile muita päivämääriä.",
     noDestinations:
       "Ei kohteita tällä haulla. Kokeile laajempaa etäisyyttä.",
   },

@@ -1,4 +1,4 @@
-import { withForecastQuota } from "@/server/dal/forecast-quota";
+import { chargeableDiscover, withForecastQuota } from "@/server/dal/forecast-quota";
 import { NextRequest, NextResponse } from "next/server";
 import { discoverQuerySchema } from "@/lib/validation/schemas";
 import { rateLimit } from "@/lib/rate-limit";
@@ -50,7 +50,7 @@ export async function GET(request: NextRequest) {
         const locale = parsed.data.lang ?? await getLocale();
         return discoverDestinations(parsed.data, locale);
       },
-      (data) => data.origin.id !== "pending",
+      chargeableDiscover,
     );
 
     if (!result) {
@@ -78,7 +78,7 @@ export async function GET(request: NextRequest) {
         weatherGoal: parsed.data.weatherGoal,
         distance: parsed.data.distance,
         destinations: result.destinations.length,
-        consumed: active && result.origin.id !== "pending",
+        consumed: active && chargeableDiscover(result),
         remaining: gate.quota?.remaining,
       },
       "discover ok",

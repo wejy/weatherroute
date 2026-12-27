@@ -490,7 +490,7 @@ export async function getRouteWeather(
   const fractions = isUnreachable
     ? [0, 1]
     : sampleFractions(durationHours, distanceKm);
-  const points = pointsAlongRoute(
+  const points = selectedSamples ?? pointsAlongRoute(
     from,
     to,
     isUnreachable ? undefined : routed?.geometry,
@@ -529,7 +529,7 @@ export async function getRouteWeather(
 
   // Reuse the exact forecasts used for comparison, including the selected route's endpoints.
   const forecasts = selectedSamples
-    ? points.map((p) => selectedSamples.find((s) => s.t === p.t)?.weather ?? null)
+    ? selectedSamples.map((sample) => sample.weather)
     : await fetchWeatherBatch(weatherPlaces, locale);
   if (forecasts.includes(null)) throw new WeatherUnavailableError();
 
