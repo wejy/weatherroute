@@ -131,7 +131,7 @@ const en = {
   dates: {
     today: "Today",
     tomorrow: "Tomorrow",
-    weekend: "This weekend",
+    weekend: "Upcoming weekend",
     custom: "Custom dates",
     pickDate: "Pick a date…",
     start: "Start",

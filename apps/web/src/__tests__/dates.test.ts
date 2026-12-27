@@ -40,10 +40,10 @@ describe("getWeekendBounds", () => {
     expect(toDateKey(end)).toBe("2026-07-26");
   });
 
-  it("on Sunday returns Sunday only", () => {
+  it("on Sunday skips ahead to the next Saturday and Sunday", () => {
     const { start, end } = getWeekendBounds(new Date(2026, 6, 26));
-    expect(toDateKey(start)).toBe("2026-07-26");
-    expect(toDateKey(end)).toBe("2026-07-26");
+    expect(toDateKey(start)).toBe("2026-08-01");
+    expect(toDateKey(end)).toBe("2026-08-02");
   });
 });
 
@@ -68,6 +68,19 @@ describe("resolveDateWindow", () => {
     const w = resolveDateWindow({ preset: "weekend", now });
     expect(w.startDate).toBe("2026-07-25");
     expect(w.endDate).toBe("2026-07-26");
+  });
+
+  it("rolls the weekend into the new year at local midnight on Sunday", () => {
+    const now = new Date(2026, 11, 27);
+    expect(resolveDateWindow({ preset: "weekend", now, locale: "fi" })).toMatchObject({
+      startDate: "2027-01-02",
+      endDate: "2027-01-03",
+      label: "Tuleva viikonloppu",
+    });
+    expect(resolveDateWindow({ preset: "today", now })).toMatchObject({
+      startDate: "2026-12-27",
+      endDate: "2026-12-27",
+    });
   });
 
   it("honors custom multi-day range and reorders inverted dates", () => {

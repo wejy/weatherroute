@@ -1,3 +1,5 @@
+import { getDictionary } from "@solviax/i18n";
+
 export type DatePreset = "today" | "tomorrow" | "weekend" | "custom";
 
 export interface DateWindow {
@@ -6,7 +8,7 @@ export interface DateWindow {
   startDate: string;
   /** Inclusive YYYY-MM-DD */
   endDate: string;
-  /** Short UI label e.g. "This weekend" */
+  /** Short UI label e.g. "Upcoming weekend" */
   label: string;
   /** Longer subtitle e.g. "Sat 26 – Sun 27 Jul" */
   rangeLabel: string;
@@ -21,29 +23,6 @@ export type DateLocale = "en" | "fi";
 export const WEEKDAY_SHORT: Record<DateLocale, readonly string[]> = {
   en: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
   fi: ["su", "ma", "ti", "ke", "to", "pe", "la"],
-};
-
-const DATE_LABELS: Record<
-  DateLocale,
-  {
-    today: string;
-    tomorrow: string;
-    weekend: string;
-    custom: string;
-  }
-> = {
-  en: {
-    today: "Today",
-    tomorrow: "Tomorrow",
-    weekend: "This weekend",
-    custom: "Custom dates",
-  },
-  fi: {
-    today: "Tänään",
-    tomorrow: "Huomenna",
-    weekend: "Tuleva viikonloppu",
-    custom: "Omat päivät",
-  },
 };
 
 function pad(n: number) {
@@ -122,19 +101,10 @@ function formatRangeLabel(start: Date, end: Date, locale: DateLocale): string {
   return `${dayPart(start)} – ${dayPart(end)}`;
 }
 
-/** Upcoming / current Sat–Sun based on local day-of-week. */
+/** Include today on Saturday. On Sunday, plan for the following weekend. */
 export function getWeekendBounds(now = new Date()): { start: Date; end: Date } {
   const today = startOfLocalDay(now);
-  const dow = today.getDay(); // 0 Sun … 6 Sat
-
-  if (dow === 0) {
-    return { start: today, end: today };
-  }
-  if (dow === 6) {
-    return { start: today, end: addDays(today, 1) };
-  }
-  const daysUntilSat = 6 - dow;
-  const sat = addDays(today, daysUntilSat);
+  const sat = addDays(today, 6 - today.getDay());
   return { start: sat, end: addDays(sat, 1) };
 }
 
@@ -143,7 +113,7 @@ export function weekendOptionLabel(
   locale: DateLocale = "en",
 ): string {
   void now;
-  return DATE_LABELS[locale].weekend;
+  return getDictionary(locale).dates.weekend;
 }
 
 export function resolveDateWindow(input: {
@@ -156,7 +126,7 @@ export function resolveDateWindow(input: {
   const now = input.now ?? new Date();
   const today = startOfLocalDay(now);
   const locale = input.locale ?? "en";
-  const labels = DATE_LABELS[locale];
+  const labels = getDictionary(locale).dates;
 
   if (input.preset === "today") {
     return {
