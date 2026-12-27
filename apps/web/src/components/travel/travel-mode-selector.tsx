@@ -1,10 +1,10 @@
 "use client";
 
+import { Car, Bike } from "lucide-react";
 import { useRef } from "react";
 import {
   DEFAULT_TRAVEL_MODE,
   TRAVEL_MODES,
-  travelModeIcon,
   type TravelMode,
 } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -52,6 +52,7 @@ export function TravelModeSelector({
     >
       {TRAVEL_MODES.map((m, i) => {
         const selected = mode === m;
+        const Icon = m === "driving" ? Car : Bike;
         return (
           <button
             key={m}
@@ -71,9 +72,7 @@ export function TravelModeSelector({
                 : "text-on-surface-variant hover:bg-surface-container hover:text-on-surface",
             )}
           >
-            <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
-              {travelModeIcon(m)}
-            </span>
+            <Icon size={20} aria-hidden="true" />
             <span>
               {m === "driving" ? t("travel.driving") : t("travel.cycling")}
             </span>

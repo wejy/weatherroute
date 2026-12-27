@@ -81,6 +81,7 @@ export default function DiscoverScreen() {
   const [customRadiusKm, setCustomRadiusKm] = useState(CUSTOM_RADIUS_DEFAULT_KM);
   const [result, setResult] = useState<DiscoverResultDto | null>(null);
   const [showingCached, setShowingCached] = useState(false);
+  const latestSearch = useRef(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [paywalled, setPaywalled] = useState(false);
@@ -149,6 +150,7 @@ export default function DiscoverScreen() {
         radiusKm?: number;
       },
     ) => {
+      const requestId = ++latestSearch.current;
       const nextDistance = opts?.distance ?? distance;
       const nextWindow = opts?.dateWindow ?? dateWindow;
       const nextRadius = opts?.radiusKm ?? customRadiusKm;
@@ -179,6 +181,7 @@ export default function DiscoverScreen() {
           endDate: nextWindow.endDate,
           lang: locale,
         });
+        if (requestId !== latestSearch.current) return;
         setResult(data);
         setQuota(null);
         setShowingCached(false);
@@ -192,6 +195,7 @@ export default function DiscoverScreen() {
           "discover ok",
         );
       } catch (e) {
+        if (requestId !== latestSearch.current) return;
         if (e instanceof ApiError && e.isPaywall) {
           log.warn(
             { origin: place.name, remaining: e.quota?.remaining },
@@ -210,6 +214,7 @@ export default function DiscoverScreen() {
             ? t("errors.forecastUnavailable")
             : t("mobile.serviceUnavailable");
           const cached = isOffline || unavailable ? await loadLastDiscoverCached() : null;
+          if (requestId !== latestSearch.current) return;
           if (cached?.result?.destinations?.length) {
             setResult(cached.result);
             setShowingCached(true);
@@ -229,7 +234,7 @@ export default function DiscoverScreen() {
           }
         }
       } finally {
-        setLoading(false);
+        if (requestId === latestSearch.current) setLoading(false);
       }
     },
     [customRadiusKm, dateWindow, distance, locale, t],

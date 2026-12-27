@@ -1,6 +1,7 @@
+import { mockWeatherProvider } from "@/server/integrations/weather/mock";
 import { withApiLog } from "@/lib/api-log";
 import { readPlaceExtras } from "@/server/dal/place-extras";
-import { readWeatherCache, writeWeatherCache } from "@/server/dal/weather-cache";
+import { readWeatherCacheBatch, writeWeatherCache } from "@/server/dal/weather-cache";
 import { placeholderImageFor } from "@/server/integrations/places/candidates";
 import { resolveDestinationImageUrl } from "@/server/services/place-images";
 import { fetchWeather, fetchWeatherBatch } from "@/server/integrations/weather";
@@ -21,7 +22,7 @@ jest.mock("@/lib/env", () => ({
 }));
 jest.mock("@/server/dal/place-extras");
 jest.mock("@/server/dal/weather-cache", () => ({
-  readWeatherCache: jest.fn(),
+  readWeatherCacheBatch: jest.fn().mockResolvedValue([]),
   writeWeatherCache: jest.fn(),
   weatherGridKey: (lat: number, lon: number) => [lat, lon].join(","),
 }));
@@ -49,9 +50,9 @@ it("does not hide schema errors as cache misses", async () => {
 });
 
 it("ignores simulated cached forecasts and never invents live weather", async () => {
-  jest.mocked(readWeatherCache).mockResolvedValueOnce(
-    { provider: "yr.no" } as NonNullable<Awaited<ReturnType<typeof readWeatherCache>>>,
-  );
+  jest.mocked(readWeatherCacheBatch).mockResolvedValueOnce([{
+    key: "59.4,24.7", payload: { provider: "yr.no" }, expiresAt: new Date(Date.now() + 1000),
+  }]);
   jest.mocked(openMeteoProvider.getForecast).mockRejectedValueOnce(new Error("offline"));
   await expect(fetchWeather(place)).rejects.toBeInstanceOf(WeatherUnavailableError);
   expect(writeWeatherCache).not.toHaveBeenCalled();
@@ -122,4 +123,65 @@ it("rejects mock memory entries when switching to live weather", async () => {
   jest.mocked(openMeteoProvider.getForecast).mockRejectedValueOnce(new Error("offline"));
   await expect(fetchWeather(input)).rejects.toBeInstanceOf(WeatherUnavailableError);
   expect(writeWeatherCache).not.toHaveBeenCalled();
+});
+
+it("batches unique cache keys and preserves positions across hits, duplicates and misses", async () => {
+  const a = { lat: 60, lon: 20 };
+  const b = { lat: 61, lon: 21 };
+  const forecast = await mockWeatherProvider.getForecast(a);
+  jest.mocked(readWeatherCacheBatch).mockResolvedValueOnce([{
+    key: "60,20", payload: { ...forecast, provider: "open-meteo" }, expiresAt: new Date(Date.now() + 10000),
+  }]);
+  jest.mocked(openMeteoForecastBatch).mockResolvedValueOnce([null]);
+  const result = await fetchWeatherBatch([a, b, a]);
+  expect(readWeatherCacheBatch).toHaveBeenCalledTimes(1);
+  expect(readWeatherCacheBatch).toHaveBeenCalledWith(["60,20", "61,21"]);
+  expect(result.map((w) => w?.place.lat)).toEqual([60, undefined, 60]);
+  expect(openMeteoForecastBatch).toHaveBeenCalledWith([{ ...b, index: 1 }]);
+});
+
+async function fullForecast(place: { lat: number; lon: number }) {
+  const weather = await mockWeatherProvider.getForecast(place);
+  const hourly = Array.from({ length: 168 }, (_, i) => ({
+    ...weather.hourly![0]!,
+    time: `${weather.daily[Math.floor(i / 24)]!.date}T${String(i % 24).padStart(2, "0")}:00`,
+  }));
+  return { ...weather, hourly, provider: "open-meteo" as const };
+}
+
+it("refreshes before expiry without losing the previous good forecast on failure", async () => {
+  const p = { lat: 62, lon: 22 };
+  const weather = await fullForecast(p);
+  jest.mocked(openMeteoForecastBatch).mockResolvedValueOnce([weather]);
+  await fetchWeatherBatch([p], "en", "refresh");
+  expect(writeWeatherCache).toHaveBeenCalledTimes(1);
+  jest.mocked(openMeteoForecastBatch).mockRejectedValueOnce(new Error("offline"));
+  expect(await fetchWeatherBatch([p], "en", "refresh")).toEqual([null]);
+  expect((await fetchWeatherBatch([p]))[0]?.provider).toBe("open-meteo");
+  expect(readWeatherCacheBatch).not.toHaveBeenCalled();
+  expect(writeWeatherCache).toHaveBeenCalledTimes(1);
+});
+
+it("keeps the previous forecast when a refresh returns incomplete data", async () => {
+  const p = { lat: 63, lon: 23 };
+  const weather = await fullForecast(p);
+  jest.mocked(openMeteoForecastBatch).mockResolvedValueOnce([weather]);
+  await fetchWeatherBatch([p], "en", "refresh");
+
+  for (const partial of [
+    { daily: [] },
+    { daily: weather.daily.slice(1) },
+    { hourly: [] },
+    { hourly: weather.hourly.slice(0, 1) },
+    { hourly: weather.hourly.slice(0, 167) },
+  ]) {
+    jest.mocked(openMeteoForecastBatch).mockResolvedValueOnce([{ ...weather, ...partial }]);
+    expect(await fetchWeatherBatch([p], "en", "refresh")).toEqual([null]);
+  }
+
+  expect(writeWeatherCache).toHaveBeenCalledTimes(1);
+  const [cached] = await fetchWeatherBatch([p]);
+  expect(cached?.daily).toHaveLength(16);
+  expect(cached?.hourly).toHaveLength(168);
+  expect(readWeatherCacheBatch).not.toHaveBeenCalled();
 });

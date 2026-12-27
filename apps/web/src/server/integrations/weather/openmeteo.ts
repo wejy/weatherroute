@@ -9,7 +9,7 @@ import {
   conditionFromCode,
   uvLabel,
 } from "@/server/integrations/mocks/data";
-import type { WeatherProvider } from "./types";
+import { FORECAST_DAYS, FORECAST_HOURS, type WeatherProvider } from "./types";
 import { weekdayShort } from "@/lib/dates";
 import { recordUsageEvent } from "@/server/dal/usage";
 import { USAGE_TYPES } from "@/server/dal/usage-types";
@@ -60,7 +60,7 @@ function mapHourly(data: OpenMeteoResponse): HourlyForecastDto[] {
   if (!hourly?.time?.length) return [];
 
   // Align with daily chart horizon (Open-Meteo hourly up to 16d).
-  const limit = Math.min(hourly.time.length, 16 * 24);
+  const limit = Math.min(hourly.time.length, FORECAST_DAYS * 24);
   const out: HourlyForecastDto[] = [];
   for (let i = 0; i < limit; i++) {
     const code = hourly.weather_code[i] ?? 3;
@@ -177,8 +177,8 @@ function forecastParams(
     daily:
       "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,uv_index_max,cloud_cover_mean,sunshine_duration,precipitation_hours,wind_speed_10m_max",
     timezone: "auto",
-    forecast_days: "16",
-    forecast_hours: "168",
+    forecast_days: String(FORECAST_DAYS),
+    forecast_hours: String(FORECAST_HOURS),
   });
   if (hasOpenMeteoCommercial()) {
     params.set("apikey", env.openMeteoApiKey);

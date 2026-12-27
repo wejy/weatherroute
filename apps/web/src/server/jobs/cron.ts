@@ -49,11 +49,15 @@ export async function warmWeatherCache(
     `[cron] warming weather for ${selected.counts.total} places…`,
   );
 
-  const batch = await fetchWeatherBatch(
-    selected.places.map((r) => ({ lat: r.lat, lon: r.lon, name: r.name })),
-    "en",
-  );
-  const ok = batch.filter(Boolean).length;
+  // Refresh even when the previous run's 12h cache entry is still valid.
+  // Limit URL length and concurrent writes. Failed refreshes leave valid rows intact.
+  let ok = 0;
+  const batchSize = 40;
+  for (let i = 0; i < selected.places.length; i += batchSize) {
+    const batch = await fetchWeatherBatch(selected.places.slice(i, i + batchSize), "en", "refresh");
+    ok += batch.filter(Boolean).length;
+    if (!batch.some(Boolean)) break;
+  }
   log.info(`[cron] warm complete: ${ok}/${selected.counts.total}`);
   return ok;
 }
@@ -68,10 +72,10 @@ export function startCronJobs(): void {
 
   // 02:00, 10:00, 18:00 UTC — aligns with 12h weather_cache TTL
   cron.schedule("0 2,10,18 * * *", () => {
-    void warmWeatherCache().catch((err) =>
+    return warmWeatherCache().catch((err) =>
       log.error({ err }, "[cron] warm failed"),
     );
-  });
+  }, { timezone: "UTC", noOverlap: true });
 
   log.info(
     `[cron] scheduled weather warm at 02:00/10:00/18:00 UTC (limit=${env.cronWeatherWarmLimit})`,

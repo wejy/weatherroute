@@ -1,7 +1,7 @@
 import "server-only";
 
 import { createModuleLogger } from "@/lib/logger";
-import { eq, gt } from "drizzle-orm";
+import { and, gt, inArray } from "drizzle-orm";
 import type { WeatherDto } from "@/lib/types";
 import { getDb } from "@/db";
 import { weatherCache } from "@/db/schema";
@@ -19,34 +19,18 @@ export function weatherCacheTtlMs(): number {
   return DB_TTL_MS;
 }
 
-export async function readWeatherCache(
-  lat: number,
-  lon: number,
-): Promise<WeatherDto | null> {
+/** One indexed query for all memory misses. Expired and legacy rows stay out. */
+export async function readWeatherCacheBatch(keys: string[]) {
   const db = getDb();
-  if (!db) return null;
-
-  const key = weatherGridKey(lat, lon);
+  if (!db || !keys.length) return [];
   try {
-    const [row] = await db
-      .select()
+    return await db
+      .select({ key: weatherCache.cacheKey, payload: weatherCache.payload, expiresAt: weatherCache.expiresAt })
       .from(weatherCache)
-      .where(eq(weatherCache.cacheKey, key))
-      .limit(1);
-
-    if (!row) return null;
-    if (row.expiresAt.getTime() <= Date.now()) return null;
-    const payload = row.payload as WeatherDto;
-    // Hourly was added for route dryness — treat pre-hourly rows as a miss.
-    if (!payload.hourly?.length) return null;
-    // Hourly precipitation mm added for route waypoints — refetch if missing.
-    if (!payload.hourly.some((h) => h.precipitationMm != null)) return null;
-    // Refresh rows written before daily sunshine duration was requested.
-    if (!payload.daily?.some((day) => day.sunshineHours != null)) return null;
-    return payload;
+      .where(and(inArray(weatherCache.cacheKey, keys), gt(weatherCache.expiresAt, new Date())));
   } catch (error) {
     log.warn({ err: error }, "[weather-cache] read failed");
-    return null;
+    return [];
   }
 }
 
