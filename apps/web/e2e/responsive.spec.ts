@@ -52,11 +52,11 @@ test.describe("responsive chrome", () => {
     await input.press("Enter");
     await submitted;
     await expect(message).toBeVisible();
-    await page.route("**/api/search?**", route => route.fulfill({
-      json: { results: [{ id: "kempele", name: "Kempele", placeName: "Kempele, Finland", lat: 64.91, lon: 25.5 }] },
+    await page.route("**/api/search?q=Ii&**", route => route.fulfill({
+      json: { results: [{ id: "ii", name: "Ii", placeName: "Ii, Finland", lat: 65.32, lon: 25.37 }] },
     }));
-    await input.fill("Kempele");
-    await expect(page.getByRole("option", { name: /Kempele/ })).toBeVisible();
+    await input.fill("Ii");
+    await expect(page.getByRole("option", { name: /Ii, Finland/ })).toBeVisible();
     await expect(message).toBeHidden();
   });
 

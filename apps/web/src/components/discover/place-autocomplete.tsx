@@ -130,7 +130,7 @@ export function PlaceAutocomplete({
     setResults([]);
     setRateLimited(false);
     if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => runSearch(q), 280);
+    debounceRef.current = setTimeout(() => runSearch(q), 400);
   }
 
   useEffect(() => {

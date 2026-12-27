@@ -20,6 +20,7 @@ export const CITY_INDEX: CityIndexEntry[] = [
   { id: "tampere", name: "Tampere", placeName: "Tampere, Finland", country: "Finland", countryCode: "FI", lat: 61.4978, lon: 23.761, population: 244000 },
   { id: "turku", name: "Turku", placeName: "Turku, Finland", country: "Finland", countryCode: "FI", lat: 60.4518, lon: 22.2666, population: 195000 },
   { id: "oulu", name: "Oulu", placeName: "Oulu, Finland", country: "Finland", countryCode: "FI", lat: 65.0121, lon: 25.4651, population: 210000 },
+  { id: "ii", name: "Ii", placeName: "Ii, Finland", country: "Finland", countryCode: "FI", lat: 65.31735, lon: 25.3731, population: 9800 },
   { id: "jyvaskyla", name: "Jyväskylä", placeName: "Jyväskylä, Finland", country: "Finland", countryCode: "FI", lat: 62.2426, lon: 25.7473, population: 144000 },
   { id: "kuopio", name: "Kuopio", placeName: "Kuopio, Finland", country: "Finland", countryCode: "FI", lat: 62.8924, lon: 27.677, population: 122000 },
   { id: "lahti", name: "Lahti", placeName: "Lahti, Finland", country: "Finland", countryCode: "FI", lat: 60.9827, lon: 25.6612, population: 120000 },

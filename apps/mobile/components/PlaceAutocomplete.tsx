@@ -139,7 +139,7 @@ export function PlaceAutocomplete({
     }
     const id = setTimeout(() => {
       void runSearch(value);
-    }, 280);
+    }, 400);
     return () => clearTimeout(id);
   }, [value, runSearch, selected]);
 
